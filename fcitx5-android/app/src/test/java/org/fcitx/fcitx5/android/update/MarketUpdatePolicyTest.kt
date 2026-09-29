@@ -6,18 +6,34 @@ import org.junit.Test
 
 class MarketUpdatePolicyTest {
     private val pkg = "com.newlink.kemi.kboard"
+    private val sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     private val valid = """{"status":200,"data":{"package_name":"$pkg","has_update":true,
-        "app_id":12,"version_name":"1.4.3","version_code":172,"local_version_code":162,
-        "list_in_store":true,"deeplink":"kemiappstore://app/12","force_update":false,"release_notes":"Fix input"}}"""
+        "version_name":"1.4.3","version_code":172,"local_version_code":162,
+        "download_url":"https://cdn.newlinksz.com/kboard/kboard-1.4.3-172.apk",
+        "apk_sha256":"$sha","file_size_bytes":48213120,"release_notes":"Fix input"}}"""
 
     private fun rejected(body: String) {
         assertThrows(Exception::class.java) { MarketUpdatePolicy.parse(body, pkg, 162) }
     }
 
-    @Test fun higherVersionRoutesToExactStoreDetailWithoutForceUpdate() {
+    private fun noUrl() = """{"status":200,"data":{"package_name":"$pkg","has_update":true,
+        "version_name":"1.4.3","version_code":172,"local_version_code":162,
+        "apk_sha256":"$sha","file_size_bytes":48213120,"release_notes":"Fix input"}}"""
+    private fun noSha() = """{"status":200,"data":{"package_name":"$pkg","has_update":true,
+        "version_name":"1.4.3","version_code":172,"local_version_code":162,
+        "download_url":"https://cdn.newlinksz.com/kboard/kboard-1.4.3-172.apk",
+        "file_size_bytes":48213120,"release_notes":"Fix input"}}"""
+    private fun noSize() = """{"status":200,"data":{"package_name":"$pkg","has_update":true,
+        "version_name":"1.4.3","version_code":172,"local_version_code":162,
+        "download_url":"https://cdn.newlinksz.com/kboard/kboard-1.4.3-172.apk",
+        "apk_sha256":"$sha","release_notes":"Fix input"}}"""
+
+    @Test fun higherVersionParsedToDirectDownload() {
         val update = MarketUpdatePolicy.parse(valid, pkg, 162)!!
         assertEquals(172L, update.versionCode)
-        assertEquals("kemiappstore://app/12", update.deeplink)
+        assertEquals("https://cdn.newlinksz.com/kboard/kboard-1.4.3-172.apk", update.downloadUrl)
+        assertEquals(sha, update.apkSha256)
+        assertEquals(48213120L, update.fileSizeBytes)
         assertEquals("Fix input", update.notes)
     }
     @Test fun noUpdateReturnsNull() {
@@ -29,24 +45,47 @@ class MarketUpdatePolicyTest {
     }
     @Test fun wrongPackageOrPlatformRejected() {
         rejected(valid.replace(pkg, "com.other.app"))
-        rejected(valid.replace("\"app_id\":12", "\"app_id\":12,\"os_type\":\"windows\""))
+        rejected(valid.replace("\"has_update\":true", "\"has_update\":true,\"os_type\":\"windows\""))
     }
     @Test fun sameOrLowerVersionRejectedEvenIfServerSaysUpdate() {
         rejected(valid.replace("\"version_code\":172", "\"version_code\":162"))
         rejected(valid.replace("\"version_code\":172", "\"version_code\":152"))
     }
-    @Test fun invalidOrMismatchedLinkRejected() {
-        for (link in listOf("https://evil.example", "intent://app/12", "kemiappstore://app/13", "kemiappstore://app/12?redirect=x")) {
-            rejected(valid.replace("kemiappstore://app/12", link))
-        }
+    @Test fun unsafeDownloadUrlRejected() {
+        rejected(valid.replace("https://cdn.newlinksz.com/kboard/kboard-1.4.3-172.apk", "http://cdn.newlinksz.com/kboard/a.apk"))
+        rejected(valid.replace("https://cdn.newlinksz.com/kboard/kboard-1.4.3-172.apk", "https://evil.example/kboard/a.apk"))
+        rejected(valid.replace("https://cdn.newlinksz.com/kboard/kboard-1.4.3-172.apk", "https://cdn.newlinksz.com/kboard/a.zip"))
+        rejected(valid.replace("https://cdn.newlinksz.com/kboard/kboard-1.4.3-172.apk", "https://cdn.newlinksz.com/kboard/a.apk#frag"))
     }
-    @Test fun hiddenRecordAndShellFallbackNotAccepted() = rejected(valid.replace("\"list_in_store\":true", "\"list_in_store\":false"))
-    @Test fun invalidIdOrBooleanRejected() {
-        rejected(valid.replace("\"app_id\":12", "\"app_id\":0"))
-        rejected(valid.replace("\"has_update\":true", "\"has_update\":\"true\""))
+    @Test fun invalidShaOrOversizedFileRejected() {
+        rejected(valid.replace(sha, "short"))
+        rejected(valid.replace(sha, "zz".repeat(32)))
+        rejected(valid.replace("\"file_size_bytes\":48213120", "\"file_size_bytes\":0"))
+        rejected(valid.replace("\"file_size_bytes\":48213120", "\"file_size_bytes\":-1"))
+    }
+    @Test fun differentButPositiveFileSizeAccepted() {
+        val update = MarketUpdatePolicy.parse(
+            valid.replace("\"file_size_bytes\":48213120", "\"file_size_bytes\":48213119"),
+            pkg, 162
+        )!!
+        assertEquals(48213119L, update.fileSizeBytes)
+    }
+    @Test fun missingDownloadFieldsRejected() {
+        rejected(noUrl())
+        rejected(noSha())
+        rejected(noSize())
     }
     @Test fun unknownFieldsAndDecimalStringNumbersAccepted() {
-        assertNotNull(MarketUpdatePolicy.parse(valid.replace("\"app_id\":12", "\"app_id\":\"12\",\"future_field\":true"), pkg, 162))
+        assertNotNull(MarketUpdatePolicy.parse(
+            valid.replace("\"has_update\":true", "\"has_update\":true,\"app_id\":\"12\",\"future_field\":true"),
+            pkg, 162
+        ))
+    }
+    @Test fun storeFieldsNoLongerRequired() {
+        val body = """{"status":200,"data":{"package_name":"$pkg","has_update":true,"version_name":"1.4.3",
+            "version_code":172,"download_url":"https://cdn.newlinksz.com/kboard/a.apk","apk_sha256":"$sha",
+            "file_size_bytes":100,"list_in_store":false,"deeplink":"whatever"}}"""
+        assertNotNull(MarketUpdatePolicy.parse(body, pkg, 162))
     }
     @Test fun ignoredVersionStaysQuietButNextVersionPrompts() {
         assertFalse(MarketUpdatePolicy.shouldPrompt(172, 162, 172))

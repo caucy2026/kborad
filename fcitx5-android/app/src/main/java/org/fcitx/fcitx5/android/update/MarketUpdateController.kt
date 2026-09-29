@@ -1,10 +1,8 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 package org.fcitx.fcitx5.android.update
 
-import android.content.ActivityNotFoundException
+import android.app.ProgressDialog
 import android.content.Context
-import android.content.Intent
-import android.net.Uri
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
@@ -13,16 +11,17 @@ import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.lifecycleScope
 import androidx.lifecycle.repeatOnLifecycle
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.awaitCancellation
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import okhttp3.HttpUrl.Companion.toHttpUrl
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.utils.versionCodeCompat
 import timber.log.Timber
@@ -34,6 +33,7 @@ class MarketUpdateController(private val activity: AppCompatActivity) {
     private val current = MutableStateFlow<MarketVersionState>(MarketVersionState.Unknown)
     val state = current.asStateFlow()
     private var promptedCode: Long? = null
+    private var upgradeJob: Job? = null
 
     private fun restore(): MarketVersionState = runCatching {
         val age = System.currentTimeMillis() - prefs.getLong("checked_at", 0)
@@ -54,7 +54,7 @@ class MarketUpdateController(private val activity: AppCompatActivity) {
                 check(code, force = true)
                 if (!owner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) return@launch
                 when (val result = current.value) {
-                    is MarketVersionState.Available -> openStore(result.update)
+                    is MarketVersionState.Available -> startUpgrade(result.update)
                     MarketVersionState.Latest -> message(R.string.market_update_latest)
                     else -> message(R.string.market_update_failed)
                 }
@@ -85,9 +85,7 @@ class MarketUpdateController(private val activity: AppCompatActivity) {
                         .setMessage(activity.getString(R.string.market_update_message, update.versionName) +
                             if (update.notes.isBlank()) "" else "\n\n${update.notes}")
                         .setNegativeButton(R.string.market_update_later) { _, _ -> ignore(update) }
-                        .setPositiveButton(R.string.market_update_open_store) { _, _ ->
-                            openStore(update)
-                        }
+                        .setPositiveButton(R.string.market_update_upgrade) { _, _ -> startUpgrade(update) }
                         .setOnCancelListener { ignore(update) }
                         .show()
                     promptedCode = update.versionCode
@@ -101,6 +99,41 @@ class MarketUpdateController(private val activity: AppCompatActivity) {
                 } finally {
                     dialog?.dismiss()
                 }
+            }
+        }
+    }
+
+    private fun startUpgrade(update: MarketUpdate) {
+        if (upgradeJob?.isActive == true) return
+        upgradeJob = activity.lifecycleScope.launch {
+            val progress = ProgressDialog(activity).apply {
+                setMessage(activity.getString(R.string.market_update_downloading))
+                setProgressStyle(ProgressDialog.STYLE_HORIZONTAL)
+                max = 100
+                setCancelable(false)
+                show()
+            }
+            try {
+                val apk = withContext(Dispatchers.IO) {
+                    MarketUpdateInstaller.download(activity, update) { percent ->
+                        activity.runOnUiThread { progress.progress = percent }
+                    }
+                }
+                if (progress.isShowing) progress.dismiss()
+                message(R.string.market_update_installing)
+                try {
+                    MarketUpdateInstaller.launchSystemInstall(activity, apk)
+                } catch (_: IllegalStateException) {
+                    message(R.string.market_update_install_failed)
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                Timber.w("KBoard update download/verify failed; keeping current version")
+                message(R.string.market_update_download_failed)
+            } finally {
+                if (progress.isShowing) progress.dismiss()
+                upgradeJob = null
             }
         }
     }
@@ -171,24 +204,6 @@ class MarketUpdateController(private val activity: AppCompatActivity) {
 
     private fun ignore(update: MarketUpdate) {
         prefs.edit().putLong("ignored_code", update.versionCode).apply()
-    }
-
-    private fun openStore(update: MarketUpdate) {
-        val intent = Intent(Intent.ACTION_VIEW, Uri.parse(update.deeplink))
-            .setPackage(MarketUpdatePolicy.MARKET_PACKAGE)
-        try {
-            // Explicit package launch also handles package-visibility restrictions; catch shell apps.
-            activity.startActivity(intent)
-            Timber.i("KBoard update opened KEMI Store")
-        } catch (_: ActivityNotFoundException) {
-            storeUnavailable()
-        } catch (_: SecurityException) {
-            storeUnavailable()
-        }
-    }
-
-    private fun storeUnavailable() {
-        Toast.makeText(activity, R.string.market_update_store_unavailable, Toast.LENGTH_LONG).show()
     }
 
     companion object {

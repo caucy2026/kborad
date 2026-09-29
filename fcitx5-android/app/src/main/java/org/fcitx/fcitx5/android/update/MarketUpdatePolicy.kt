@@ -1,20 +1,26 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 package org.fcitx.fcitx5.android.update
 
+import java.net.URI
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.longOrNull
 
-data class MarketUpdate(val versionCode: Long, val versionName: String, val appId: Long, val notes: String) {
-    val deeplink: String get() = "kemiappstore://app/$appId"
-}
+data class MarketUpdate(
+    val versionCode: Long,
+    val versionName: String,
+    val downloadUrl: String,
+    val apkSha256: String,
+    val fileSizeBytes: Long,
+    val notes: String,
+)
 
-/** Pure contract validation: never accepts an arbitrary server-provided Intent or download URL. */
+/** Pure contract validation: never accepts an arbitrary server-provided URL or download target. */
 object MarketUpdatePolicy {
-    const val MARKET_PACKAGE = "com.newlink.featuredapps"
     const val MAX_RESPONSE_BYTES = 65_536L
+    const val MAX_FILE_SIZE_BYTES = 512L * 1024L * 1024L
     const val SUCCESS_INTERVAL_MS = 6 * 60 * 60 * 1000L
 
     fun parse(body: String, packageName: String, localCode: Long): MarketUpdate? {
@@ -29,14 +35,17 @@ object MarketUpdatePolicy {
         if (!hasUpdate) return null
         val code = data.number("version_code") ?: error("missing_version")
         require(code > localCode) { "non_increasing_version" }
-        val id = data.number("app_id") ?: error("missing_app_id")
-        require(id > 0) { "invalid_app_id" }
-        require((data["list_in_store"] as? JsonPrimitive)?.takeUnless { it.isString }?.booleanOrNull == true) { "not_in_store" }
-        require(data.text("deeplink") == "kemiappstore://app/$id") { "invalid_deeplink" }
         val name = data.text("version_name") ?: error("missing_version_name")
         require(name.isNotBlank() && name.length <= 64 && name.none { it.isISOControl() }) { "invalid_version_name" }
-        // force_update does not authorize blocking an input method or installing anything.
-        return MarketUpdate(code, name, id, data.text("release_notes").orEmpty().take(2000))
+        val url = validateDownloadUrl(data.text("download_url") ?: error("missing_download_url"))
+        val sha = data.text("apk_sha256")?.lowercase() ?: error("missing_sha256")
+        require(sha.length == 64 && sha.all { it.isDigit() || it in 'a'..'f' }) { "invalid_sha256" }
+        val size = data.number("file_size_bytes") ?: error("missing_size")
+        require(size in 1..MAX_FILE_SIZE_BYTES) { "invalid_size" }
+        val notes = data.text("release_notes").orEmpty().take(2000)
+        // force_update is intentionally not parsed: verifying an input method must never be
+        // downgraded into a server-driven forced install.
+        return MarketUpdate(code, name, url, sha, size, notes)
     }
 
     fun shouldPrompt(remoteCode: Long, localCode: Long, ignoredCode: Long) =
@@ -44,6 +53,16 @@ object MarketUpdatePolicy {
 
     fun failureIntervalMs(failures: Int): Long =
         (15 * 60 * 1000L * (1L shl failures.coerceIn(0, 5))).coerceAtMost(SUCCESS_INTERVAL_MS)
+
+    private fun validateDownloadUrl(url: String): String {
+        val uri = URI(url)
+        require(uri.scheme == "https") { "unsafe_url" }
+        val host = uri.host ?: error("unsafe_url")
+        require(host == "newlinksz.com" || host.endsWith(".newlinksz.com")) { "unsafe_url" }
+        require(uri.path?.endsWith(".apk", ignoreCase = true) == true) { "unsupported_package" }
+        require(uri.fragment == null) { "unsafe_url" }
+        return url
+    }
 
     private fun JsonObject.text(key: String): String? =
         (this[key] as? JsonPrimitive)?.takeIf { it.isString }?.content

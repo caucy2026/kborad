@@ -15,6 +15,8 @@ import kotlinx.serialization.json.longOrNull
  * Never reads private app files, writes accounts, launches login, or retains tokens.
  */
 object MarketAccount {
+    // The KEMI Market account provider (used only for the update check user id; not store UI).
+    private const val MARKET_PACKAGE = "com.newlink.featuredapps"
     private const val AUTHORITY = "com.kemi.auth.accounts"
     // Public Android client registered for com.newlink.kemi.kboard; not a secret.
     private const val CLIENT_ID = "kemi_and_a4bea8b8e361a70827377c81"
@@ -22,7 +24,7 @@ object MarketAccount {
     suspend fun activeUserId(context: Context): Long? = withContext(Dispatchers.IO) {
         try {
             val provider = context.packageManager.resolveContentProvider(AUTHORITY, 0)
-            if (provider?.packageName != MarketUpdatePolicy.MARKET_PACKAGE) return@withContext null
+            if (provider?.packageName != MARKET_PACKAGE) return@withContext null
             val result = context.contentResolver.call(
                 Uri.parse("content://$AUTHORITY/accounts"), "get_active", null,
                 Bundle().apply { putString("client_id", CLIENT_ID) }

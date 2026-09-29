@@ -373,8 +373,12 @@
     <string name="market_update_checking">Checking for updates…</string>
     <string name="market_update_failed">Unable to check for updates. Please try again later.</string>
     <string name="market_update_title">KBoard update available</string>
-    <string name="market_update_message">Version %1$s is available. Open KEMI Store to update manually.</string>
+    <string name="market_update_message">A new version %1$s is available. Upgrade now?</string>
     <string name="market_update_later">Later</string>
-    <string name="market_update_open_store">Open KEMI Store</string>
-    <string name="market_update_store_unavailable">KEMI Store is unavailable or does not support this link. Please check the installed store app.</string>
+    <string name="market_update_upgrade">Update now</string>
+    <string name="market_update_downloading">Downloading update…</string>
+    <string name="market_update_installing">Installing update…</string>
+    <string name="market_update_download_failed">Download failed. Please try again later.</string>
+    <string name="market_update_install_failed">Install failed. Please try again later.</string>
+    <string name="market_update_install_permission">Allow installing apps from unknown sources, then try again.</string>
 </resources>
