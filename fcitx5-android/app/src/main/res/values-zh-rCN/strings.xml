@@ -10,8 +10,8 @@
     <string name="engineering_settings">工程设置</string>
     <string name="engineering_password">工程密码</string>
     <string name="engineering_password_incorrect">工程密码错误</string>
-    <string name="app_name_release">KEMI语音输入法</string>
-    <string name="app_name_debug">KEMI语音输入法</string>
+    <string name="app_name_release">ETOE语音输入法</string>
+    <string name="app_name_debug">ETOE语音输入法</string>
     <string name="save">保存</string>
     <string name="input_methods">输入法</string>
     <string name="add_input_method">添加输入法</string>
@@ -80,7 +80,7 @@
     <string name="source_code">源代码</string>
     <string name="privacy_policy">隐私政策</string>
     <string name="commercial_privacy_policy_title">隐私策略</string>
-    <string name="commercial_privacy_policy_body">KEMI语音输入法使用麦克风和网络提供语音识别，并通过KEMI商城检查更新。\n\n语音输入：启用语音功能时，应用通过讯飞服务进行鉴权并发送录音以获取识别结果。鉴权使用系统提供的设备及服务参数。请勿朗读密码或其他敏感信息。\n\n更新检查：打开输入法APP或点击关于页版本号时，应用向KEMI商城发送应用包名、版本和平台信息；本机商城已登录且允许共享账号时，还会携带账号标识，用于判断可用更新。升级由用户前往KEMI商城完成。\n\n剪贴板：可在隐私页面关闭剪贴板历史记录，并设置隐藏敏感信息。系统麦克风权限可在Android应用权限设置中管理。</string>
+    <string name="commercial_privacy_policy_body">ETOE语音输入法使用麦克风和网络提供语音识别，并通过ETOE商城检查更新。\n\n语音输入：启用语音功能时，应用通过讯飞服务进行鉴权并发送录音以获取识别结果。鉴权使用系统提供的设备及服务参数。请勿朗读密码或其他敏感信息。\n\n更新检查：打开输入法APP或点击关于页版本号时，应用向ETOE商城发送应用包名、版本和平台信息；本机商城已登录且允许共享账号时，还会携带账号标识，用于判断可用更新。升级由用户前往ETOE商城完成。\n\n剪贴板：可在隐私页面关闭剪贴板历史记录，并设置隐藏敏感信息。系统麦克风权限可在Android应用权限设置中管理。</string>
     <string name="license">许可</string>
     <string name="open_source_licenses">开源软件许可</string>
     <string name="licenses_of_third_party_libraries">第三方库许可证</string>

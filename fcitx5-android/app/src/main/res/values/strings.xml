@@ -10,8 +10,8 @@
     <string name="engineering_settings">Engineering settings</string>
     <string name="engineering_password">Engineering password</string>
     <string name="engineering_password_incorrect">Incorrect engineering password</string>
-    <string name="app_name_release">KEMI Voice Keyboard</string>
-    <string name="app_name_debug">KEMI Voice Keyboard</string>
+    <string name="app_name_release">ETOE Voice Keyboard</string>
+    <string name="app_name_debug">ETOE Voice Keyboard</string>
     <string name="save">Save</string>
     <string name="input_methods">Input methods</string>
     <string name="add_input_method">Add input method</string>
@@ -80,7 +80,7 @@
     <string name="source_code">Source code</string>
     <string name="privacy_policy">Privacy policy</string>
     <string name="commercial_privacy_policy_title">Privacy policy</string>
-    <string name="commercial_privacy_policy_body">KEMI Voice Keyboard uses the microphone and network for speech recognition and checks for updates through KEMI Store.\n\nVoice input: When voice input is activated, the app authenticates with iFLYTEK and sends recorded audio to obtain recognition results. Authentication uses device and service parameters provided by the system. Do not dictate passwords or other sensitive information.\n\nUpdate checks: When you open the keyboard app or tap its version in About, the app sends its package name, version and platform information to KEMI Store. If the local store is signed in and permits account sharing, an account identifier is also included to determine available updates. You complete upgrades in KEMI Store.\n\nClipboard: You can disable clipboard history and configure sensitive-content masking on the Privacy page. Microphone permission can be managed in Android app permission settings.</string>
+    <string name="commercial_privacy_policy_body">ETOE Voice Keyboard uses the microphone and network for speech recognition and checks for updates through ETOE Store.\n\nVoice input: When voice input is activated, the app authenticates with iFLYTEK and sends recorded audio to obtain recognition results. Authentication uses device and service parameters provided by the system. Do not dictate passwords or other sensitive information.\n\nUpdate checks: When you open the keyboard app or tap its version in About, the app sends its package name, version and platform information to ETOE Store. If the local store is signed in and permits account sharing, an account identifier is also included to determine available updates. You complete upgrades in ETOE Store.\n\nClipboard: You can disable clipboard history and configure sensitive-content masking on the Privacy page. Microphone permission can be managed in Android app permission settings.</string>
     <string name="license">License</string>
     <string name="open_source_licenses">Open source licenses</string>
     <string name="licenses_of_third_party_libraries">Licenses of third-party libraries</string>
