@@ -12,7 +12,7 @@
         android:name="${applicationId}.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION"
         tools:node="remove" />
 
-    <uses-permission android:name="com.newlinksz.kemi.remote.permission.DUAL_SCREEN_KEYBOARD" />
+    <uses-permission android:name="com.newlinksz.etoe.remote.permission.DUAL_SCREEN_KEYBOARD" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.RECORD_AUDIO" />

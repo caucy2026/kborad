@@ -12,7 +12,7 @@ object ImeDisplaySwitchPolicy {
     }
 
     private const val KEMI_EXPANDED_KEYBOARD =
-        "com.newlinksz.kemi.remote.EXPANDED_KEYBOARD"
+        "com.newlinksz.etoe.remote.EXPANDED_KEYBOARD"
 
     fun routeFor(privateImeOptions: String?): Route =
         if (privateImeOptions == KEMI_EXPANDED_KEYBOARD) {

@@ -7,7 +7,7 @@ from pathlib import Path
 OUT = Path('test-reports/late-session-20-20260916')
 OUT.mkdir(parents=True, exist_ok=False)
 PREFIX = ['adb', '-s', '172.21.16.24:5555']
-PKG = 'com.newlink.kemi.kboard'
+PKG = 'com.newlink.etoe.eboard'
 MAIN = PKG + '/org.fcitx.fcitx5.android.input.FcitxInputMethodService'
 RELAY = PKG + '/org.fcitx.fcitx5.android.input.DisplaySwitchInputMethodService'
 

@@ -10,7 +10,7 @@ import time
 p = argparse.ArgumentParser()
 p.add_argument('--serial', required=True)
 p.add_argument('--editor', default='com.newlink.notes/.NotesActivity')
-p.add_argument('--package', default='com.newlink.kemi.kboard')
+p.add_argument('--package', default='com.newlink.etoe.eboard')
 p.add_argument('--x', type=int, default=300)
 p.add_argument('--y', type=int, default=180)
 p.add_argument('--cycles', type=int, default=20)

@@ -592,7 +592,7 @@ class KBoardOverlayService : Service() {
         private const val IME_BOOTSTRAP_MAX_ATTEMPTS = 40
         private const val IME_BOOTSTRAP_RETRY_MS = 50L
         private val KEMI_PACKAGES = setOf(
-            "com.newlinksz.kemi.remote",
+            "com.newlinksz.etoe.remote",
             "com.vibekits.vibekits",
         )
         private val KEMI_SIGNER_SHA256 = setOf(

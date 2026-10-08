@@ -7,8 +7,8 @@ import time
 from pathlib import Path
 
 
-KBOARD = "com.newlink.kemi.kboard"
-REMOTE = "com.newlinksz.kemi.remote"
+KBOARD = "com.newlink.etoe.eboard"
+REMOTE = "com.newlinksz.etoe.remote"
 REMOTE_ACTIVITY = f"{REMOTE}/com.carriez.flutter_hbb.MainActivity"
 MAIN_ACTIVITIES = (
     "com.newlink.notes/.NotesActivity",

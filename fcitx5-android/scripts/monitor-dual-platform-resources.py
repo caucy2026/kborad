@@ -121,7 +121,7 @@ def mac(pid,ppid,cmd,force_vmmap):
 def sample(force_vmmap=False):
  global seen_roles
  rows=[]
- for pkg in ['com.newlink.kemi.kboard','com.newlinksz.kemi.remote']:
+ for pkg in ['com.newlink.etoe.eboard','com.newlinksz.etoe.remote']:
   try:rows.append(android(pkg))
   except Exception as e:event('sample_error',role='pad:'+pkg,error=str(e))
  try:

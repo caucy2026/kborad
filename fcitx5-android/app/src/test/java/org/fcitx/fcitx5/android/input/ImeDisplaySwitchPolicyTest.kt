@@ -14,7 +14,7 @@ class ImeDisplaySwitchPolicyTest {
     fun expandedKemiEditorUsesHostCoordinatedSwitch() {
         assertEquals(
             ImeDisplaySwitchPolicy.Route.KEMI_EXPANDED_HOST,
-            ImeDisplaySwitchPolicy.routeFor("com.newlinksz.kemi.remote.EXPANDED_KEYBOARD")
+            ImeDisplaySwitchPolicy.routeFor("com.newlinksz.etoe.remote.EXPANDED_KEYBOARD")
         )
     }
 
@@ -34,7 +34,7 @@ class ImeDisplaySwitchPolicyTest {
     fun similarMarkerDoesNotEnterExpandedHostRoute() {
         assertEquals(
             ImeDisplaySwitchPolicy.Route.SYSTEM,
-            ImeDisplaySwitchPolicy.routeFor("com.newlinksz.kemi.remote.EXPANDED_KEYBOARD_OTHER")
+            ImeDisplaySwitchPolicy.routeFor("com.newlinksz.etoe.remote.EXPANDED_KEYBOARD_OTHER")
         )
     }
 }

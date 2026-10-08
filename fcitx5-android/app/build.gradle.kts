@@ -16,7 +16,7 @@ android {
         // Keep the new product id as the default. The explicit override is only for signed
         // maintenance builds that must update already deployed legacy-package devices in place.
         applicationId = providers.gradleProperty("kboardApplicationId")
-            .getOrElse("com.newlink.kemi.kboard")
+            .getOrElse("com.newlink.etoe.eboard")
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         // Lint 9.2 still reads this legacy model field for translation coverage.
         // Match the packaged locales; do not suppress MissingTranslation globally.

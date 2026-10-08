@@ -21,7 +21,7 @@ P.add_argument('--sha256', default='811f6dec318dfae45d1776fb5bf717f86f2f143e61da
 P.add_argument('--output', type=Path, required=True)
 A = P.parse_args()
 A.output.mkdir(parents=True, exist_ok=False)
-PKG = 'com.newlink.kemi.kboard'
+PKG = 'com.newlink.etoe.eboard'
 EDITOR = 'com.newlink.notes/.NotesActivity'
 MAIN_ACTIVITY = PKG + '/org.fcitx.fcitx5.android.ui.main.MainActivity'
 MAIN_IME = PKG + '/org.fcitx.fcitx5.android.input.FcitxInputMethodService'

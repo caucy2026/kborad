@@ -202,5 +202,5 @@ internal object KBoardOverlaySession {
         KeyEvent.KEYCODE_META_RIGHT
     )
 
-    const val EDITOR_MARKER = "com.newlink.kemi.kboard.OVERLAY_EDITOR"
+    const val EDITOR_MARKER = "com.newlink.etoe.eboard.OVERLAY_EDITOR"
 }

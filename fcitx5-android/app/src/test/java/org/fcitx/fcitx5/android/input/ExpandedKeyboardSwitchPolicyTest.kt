@@ -9,7 +9,7 @@ class ExpandedKeyboardSwitchPolicyTest {
     fun `only the exact KEMI expanded editor marker uses host rehome protocol`() {
         assertTrue(
             ExpandedKeyboardSwitchPolicy.shouldRequestHostRehome(
-                "com.newlinksz.kemi.remote.EXPANDED_KEYBOARD"
+                "com.newlinksz.etoe.remote.EXPANDED_KEYBOARD"
             )
         )
         assertFalse(ExpandedKeyboardSwitchPolicy.shouldRequestHostRehome(null))

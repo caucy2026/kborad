@@ -1359,12 +1359,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         // Keep the older overlay/host-rehome handshake below for older deployments.
         if (currentInputEditorInfo?.packageName in CROSS_DISPLAY_EDITOR_PACKAGES) {
             val extras = currentInputEditorInfo?.extras
-            val requestId = extras?.getLong("com.newlink.kemi.kboard.DISPLAY_SWITCH_REQUEST", -1L) ?: -1L
-            val supported = extras?.getInt("com.newlink.kemi.kboard.DISPLAY_SWITCH_VERSION", 0) == 1
+            val requestId = extras?.getLong("com.newlink.etoe.eboard.DISPLAY_SWITCH_REQUEST", -1L) ?: -1L
+            val supported = extras?.getInt("com.newlink.etoe.eboard.DISPLAY_SWITCH_VERSION", 0) == 1
             val current = currentImeDisplayId()
             val handled = supported && requestId > 0 && runCatching {
                 currentInputConnection?.performPrivateCommand(
-                    "com.newlink.kemi.kboard.SWITCH_PROXY_DISPLAY",
+                    "com.newlink.etoe.eboard.SWITCH_PROXY_DISPLAY",
                     android.os.Bundle().apply {
                         putLong("request_id", requestId)
                         putInt("target_display_id", if (current == SECONDARY_IME_DISPLAY_ID) 0 else SECONDARY_IME_DISPLAY_ID)
@@ -2075,7 +2075,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         private const val ACTION_SET_DISPLAY_IME_POLICY =
             "com.newlink.action.SET_DISPLAY_IME_POLICY"
         private const val DISPLAY_IME_POLICY_PACKAGE = "com.newlink.device.ime"
-        private const val KEMI_REMOTE_PACKAGE = "com.newlinksz.kemi.remote"
+        private const val KEMI_REMOTE_PACKAGE = "com.newlinksz.etoe.remote"
         private val CROSS_DISPLAY_EDITOR_PACKAGES = setOf(
             "com.carriez.flutter_hbb",
             KEMI_REMOTE_PACKAGE

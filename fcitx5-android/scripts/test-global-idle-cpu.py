@@ -13,7 +13,7 @@ import time
 from pathlib import Path
 
 
-PACKAGE = "com.newlink.kemi.kboard"
+PACKAGE = "com.newlink.etoe.eboard"
 EXPECTED_IME = PACKAGE + "/org.fcitx.fcitx5.android.input.FcitxInputMethodService"
 
 
