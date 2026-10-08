@@ -1,15 +1,23 @@
 /* SPDX-License-Identifier: LGPL-2.1-or-later */
 package org.fcitx.fcitx5.android.update
 
+import android.app.PendingIntent
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.PackageInstaller
 import android.content.pm.PackageManager
-import android.net.Uri
 import android.os.Build
-import android.provider.Settings
-import androidx.core.content.FileProvider
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.TimeoutCancellationException
+import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeout
+import kotlin.coroutines.resume
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import timber.log.Timber
@@ -26,6 +34,8 @@ object MarketUpdateInstaller {
     /** KBoard platform/formal signing key fingerprint. See AGENTS.md and repository-root debug.keystore. */
     private const val TRUSTED_SIGNER_SHA256 = "c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8"
 
+    private const val INSTALL_TIMEOUT_MS = 5L * 60L * 1000L
+
     private val client = OkHttpClient.Builder()
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(60, TimeUnit.SECONDS)
@@ -38,14 +48,24 @@ object MarketUpdateInstaller {
     suspend fun download(context: Context, update: MarketUpdate, onProgress: (Int) -> Unit): File =
         withContext(Dispatchers.IO) {
             val target = File(context.cacheDir, "kboard-update-${update.versionCode}.apk")
-            val part = File(context.cacheDir, "$target.name.part")
+            val part = File(context.cacheDir, "${target.name}.part")
             part.delete()
             try {
                 val request = Request.Builder().url(update.downloadUrl).get().build()
-                client.newCall(request).execute().use { response ->
-                    require(response.isSuccessful) { "http_error" }
+                val response = client.newCall(request).execute()
+                response.use { response ->
+                    if (!response.isSuccessful) {
+                        Timber.w("KBoard update HTTP error: code=%d url=%s", response.code, update.downloadUrl)
+                        throw IllegalStateException("http_error code=${response.code}")
+                    }
                     val body = response.body ?: error("empty_body")
-                    require(body.contentLength() <= update.fileSizeBytes) { "size_mismatch" }
+                    val known = body.contentLength()
+                    Timber.i("KBoard update download start: url=%s code=%d contentLength=%d expectedSize=%d expectedSha=%s",
+                        update.downloadUrl, response.code, known, update.fileSizeBytes, update.apkSha256)
+                    if (known > update.fileSizeBytes) {
+                        Timber.w("KBoard update content-length mismatch: server=%d expected=%d url=%s", known, update.fileSizeBytes, update.downloadUrl)
+                        throw IllegalStateException("size_mismatch contentLength=$known")
+                    }
                     part.outputStream().buffered().use { out ->
                         body.byteStream().use { input ->
                             val bytes = ByteArray(DEFAULT_BUFFER_SIZE)
@@ -64,45 +84,111 @@ object MarketUpdateInstaller {
                         }
                     }
                 }
-                require(part.length() == update.fileSizeBytes) { "size_mismatch" }
-                require(sha256(part) == update.apkSha256) { "sha256_mismatch" }
+                val actualSize = part.length()
+                if (actualSize != update.fileSizeBytes) {
+                    Timber.w("KBoard update size mismatch: actual=%d expected=%d url=%s", actualSize, update.fileSizeBytes, update.downloadUrl)
+                    throw IllegalStateException("size_mismatch actual=$actualSize")
+                }
+                val actualSha = sha256(part)
+                if (actualSha != update.apkSha256) {
+                    Timber.w("KBoard update sha256 mismatch: actual=%s expected=%s url=%s", actualSha, update.apkSha256, update.downloadUrl)
+                    throw IllegalStateException("sha256_mismatch actual=$actualSha")
+                }
+                Timber.i("KBoard update download verified: size=%d sha256=%s", actualSize, actualSha)
                 verifyApkSignature(context, part)
                 target.delete()
                 check(part.renameTo(target)) { "rename_failed" }
                 Timber.i("KBoard update APK verified and staged: %s", target.name)
                 target
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (ex: Exception) {
+                Timber.w(ex, "KBoard update download/verify failed at url=%s", update.downloadUrl)
+                throw ex
             } finally {
                 // Any leftover .part file means the download/verification failed or was cancelled.
                 if (part.exists()) part.delete()
             }
         }
 
-    /** Launch the system package installer; before that, make sure installation is allowed. */
-    fun launchSystemInstall(context: Context, apk: File) {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O &&
-            !context.packageManager.canRequestPackageInstalls()
-        ) {
-            val settings = Intent(
-                Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
-                Uri.parse("package:${context.packageName}")
-            ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            context.startActivity(settings)
-            throw IllegalStateException("install_permission_required")
+    /** Install the verified APK via the PackageInstaller API (silent self-update on V900). */
+    suspend fun install(context: Context, apk: File) {
+        val installer = context.packageManager.packageInstaller
+        val sessionId = installer.createSession(buildSessionParams(context))
+        try {
+            installer.openSession(sessionId).use { session ->
+                session.openWrite(apk.name, 0, apk.length()).use { out ->
+                    apk.inputStream().use { input -> input.copyTo(out) }
+                    session.fsync(out)
+                }
+                val status = commitAndAwait(context, session, sessionId)
+                when (status) {
+                    PackageInstaller.STATUS_SUCCESS ->
+                        Timber.i("KBoard update install committed: session=%d", sessionId)
+                    else -> throw IllegalStateException("install_failed status=$status")
+                }
+            }
+        } catch (timeout: TimeoutCancellationException) {
+            runCatching { installer.abandonSession(sessionId) }
+            Timber.w(timeout, "KBoard update install timed out: session=%d", sessionId)
+            throw IllegalStateException("install_timeout")
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (ex: Exception) {
+            runCatching { installer.abandonSession(sessionId) }
+            Timber.w(ex, "KBoard update install failed via PackageInstaller: session=%d", sessionId)
+            throw ex
         }
-        val uri = try {
-            FileProvider.getUriForFile(context, context.packageName + ".fileprovider", apk)
-        } catch (unavailable: IllegalArgumentException) {
-            Timber.w(unavailable, "KBoard FileProvider unavailable")
-            throw IllegalStateException("fileprovider_unavailable")
+    }
+
+    private fun buildSessionParams(context: Context): PackageInstaller.SessionParams =
+        PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
+            setAppPackageName(context.packageName)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                setInstallerPackageName(context.packageName)
+            }
         }
-        val intent = Intent(Intent.ACTION_VIEW).apply {
-            data = uri
-            type = "application/vnd.android.package-archive"
-            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+
+    private suspend fun commitAndAwait(
+        context: Context,
+        session: PackageInstaller.Session,
+        sessionId: Int
+    ): Int = withTimeout(INSTALL_TIMEOUT_MS) {
+        suspendCancellableCoroutine { cont ->
+            val action = context.packageName + ".UPDATE_RESULT." + SystemClock.elapsedRealtimeNanos()
+            val receiver = object : BroadcastReceiver() {
+                override fun onReceive(ctx: Context?, intent: Intent?) {
+                    val status = intent?.getIntExtra(
+                        PackageInstaller.EXTRA_STATUS,
+                        PackageInstaller.STATUS_FAILURE
+                    ) ?: PackageInstaller.STATUS_FAILURE
+                    // A confirm-UI session reports PENDING_USER_ACTION first; keep listening for the
+                    // final SUCCESS/FAILURE so silent installs never return early.
+                    if (status == PackageInstaller.STATUS_PENDING_USER_ACTION) {
+                        Timber.i("KBoard update install pending user action: session=%d", sessionId)
+                        return
+                    }
+                    val statusMessage = intent?.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                    Timber.i("KBoard update install result: session=%d status=%d message=%s", sessionId, status, statusMessage)
+                    runCatching { context.unregisterReceiver(this) }
+                    if (cont.isActive) cont.resume(status)
+                }
+            }
+            ContextCompat.registerReceiver(
+                context,
+                receiver,
+                IntentFilter(action),
+                ContextCompat.RECEIVER_NOT_EXPORTED
+            )
+            cont.invokeOnCancellation { runCatching { context.unregisterReceiver(receiver) } }
+            val pending = PendingIntent.getBroadcast(
+                context,
+                sessionId,
+                Intent(action).setPackage(context.packageName),
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            session.commit(pending.intentSender)
         }
-        context.startActivity(intent)
-        Timber.i("KBoard update handed to system installer: %s", apk.name)
     }
 
     @Suppress("DEPRECATION")
@@ -123,7 +209,10 @@ object MarketUpdateInstaller {
             val signature = info.signatures?.firstOrNull() ?: error("signature_invalid")
             sha256(signature.toByteArray())
         }
-        require(digest == TRUSTED_SIGNER_SHA256) { "signature_invalid" }
+        if (digest != TRUSTED_SIGNER_SHA256) {
+            Timber.w("KBoard update APK signer mismatch: actual=%s expected=%s", digest, TRUSTED_SIGNER_SHA256)
+            throw IllegalStateException("signature_invalid")
+        }
     }
 
     private fun sha256(file: File): String =

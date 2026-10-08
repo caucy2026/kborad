@@ -18,7 +18,7 @@ object MarketAccount {
     // The KEMI Market account provider (used only for the update check user id; not store UI).
     private const val MARKET_PACKAGE = "com.newlink.featuredapps"
     private const val AUTHORITY = "com.kemi.auth.accounts"
-    // Public Android client registered for com.newlink.kemi.kboard; not a secret.
+    // Public Android client registered for com.newlink.etoe.eboard; not a secret.
     private const val CLIENT_ID = "kemi_and_a4bea8b8e361a70827377c81"
 
     suspend fun activeUserId(context: Context): Long? = withContext(Dispatchers.IO) {

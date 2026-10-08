@@ -5,7 +5,7 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class MarketUpdatePolicyTest {
-    private val pkg = "com.newlink.kemi.kboard"
+    private val pkg = "com.newlink.etoe.eboard"
     private val sha = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     private val valid = """{"status":200,"data":{"package_name":"$pkg","has_update":true,
         "version_name":"1.4.3","version_code":172,"local_version_code":162,
@@ -36,6 +36,18 @@ class MarketUpdatePolicyTest {
         assertEquals(48213120L, update.fileSizeBytes)
         assertEquals("Fix input", update.notes)
     }
+    @Test fun newlinkSzCdnDownloadUrlAccepted() {
+        val body = valid.replace(
+            "https://cdn.newlinksz.com/kboard/kboard-1.4.3-172.apk",
+            "https://cdn.newlink-sz.com/kboard/kboard-1.4.3-172.apk"
+        )
+        val update = MarketUpdatePolicy.parse(body, pkg, 162)!!
+        assertEquals("https://cdn.newlink-sz.com/kboard/kboard-1.4.3-172.apk", update.downloadUrl)
+    }
+    @Test fun newlinkSzLookalikeSuffixRejected() {
+        rejected(valid.replace("https://cdn.newlinksz.com/kboard/kboard-1.4.3-172.apk", "https://newlink-sz.com.evil.example/kboard/a.apk"))
+    }
+
     @Test fun noUpdateReturnsNull() {
         assertNull(MarketUpdatePolicy.parse("""{"status":200,"data":{"package_name":"$pkg","has_update":false}}""", pkg, 162))
     }

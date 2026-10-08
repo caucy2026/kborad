@@ -58,7 +58,10 @@ object MarketUpdatePolicy {
         val uri = URI(url)
         require(uri.scheme == "https") { "unsafe_url" }
         val host = uri.host ?: error("unsafe_url")
-        require(host == "newlinksz.com" || host.endsWith(".newlinksz.com")) { "unsafe_url" }
+        require(
+            host == "newlinksz.com" || host.endsWith(".newlinksz.com") ||
+            host == "newlink-sz.com" || host.endsWith(".newlink-sz.com")
+        ) { "unsafe_url" }
         require(uri.path?.endsWith(".apk", ignoreCase = true) == true) { "unsupported_package" }
         require(uri.fragment == null) { "unsafe_url" }
         return url

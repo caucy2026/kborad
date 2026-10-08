@@ -122,14 +122,14 @@ class MarketUpdateController(private val activity: AppCompatActivity) {
                 if (progress.isShowing) progress.dismiss()
                 message(R.string.market_update_installing)
                 try {
-                    MarketUpdateInstaller.launchSystemInstall(activity, apk)
+                    MarketUpdateInstaller.install(activity, apk)
                 } catch (_: IllegalStateException) {
                     message(R.string.market_update_install_failed)
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                Timber.w("KBoard update download/verify failed; keeping current version")
+            } catch (ex: Exception) {
+                Timber.w(ex, "KBoard update download/verify failed; keeping current version")
                 message(R.string.market_update_download_failed)
             } finally {
                 if (progress.isShowing) progress.dismiss()
