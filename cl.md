@@ -1,5 +1,13 @@
 # KBoard 输入法项目变更日志（cl）
 
+## 2026-10-10 - ETOE 分支 1.4.12/292 正式签名 Release 包
+
+- 在 `ETOE` 分支（HEAD `d12976c5`，仅升版本号）基础上，将 `baseVersionCode` 28→29、`baseVersionName`/`buildVersionName` 1.4.11→1.4.12（arm64 versionCode=292）后重新打包。仍使用仓库根 `debug.keystore`（H730 平台/正式签名证书，alias `androiddebugkey`）正式签名。
+- 同步主分支上的物理键盘修改
+- APK：`bin/com.newlink.etoe.eboard-1.4.12-292-arm64-v8a-release.apk`，45,857,384 字节，arm64-v8a，SHA-256 `59D76C7FA0543624C1A1443203D53153A557707217852F7D9D3A04DDDC94F310`。
+- `apksigner verify --verbose --print-certs`：v1/v2 验签通过；证书 SHA-256 `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`，key RSA 2048。
+- 范围：仅升版本并重新构建签名 + 验签；已在设备安装、未做商城/升级/ASR/权限链路验证。
+
 ## 2026-10-10 - 1.4.10/272 商城正式发布
 
 - 用户在本对话确认“人工验收项目已完成，请继续走正式上架流程”；人工项目按用户确认登记，不冒充代理独立实测。上一商城正式版1.4.5/222，本次1.4.10/272，2026-10-10 09:14:12（Asia/Shanghai）正式上架，app_id=20、history_id=263；已撤销仅升级测试的1.4.11/282草稿。
