@@ -8,19 +8,25 @@ import android.os.Build
 import java.util.Locale
 
 /**
- * Maps Fcitx internal English names to localized display names for the device UI.
+ * Maps Fcitx internal English names to the canonical display names used by mainstream
+ * keyboards (Gboard / SwiftKey / iOS keyboard pickers): each input method is shown with
+ * its own native name, independent of the device UI language. For example the Add/language
+ * list and switcher show 拼音, 注音, 日本語, 한국어 and English whether the system is
+ * in English, Chinese, Japanese or Korean.
  *
- * The display text for input methods/addons is content produced by the Fcitx engine
- * (English canonical names), so it does not come from Android string resources. These
- * lookups translate the canonical name into the current UI language so that an English
- * system shows English input method names, a Chinese system shows Chinese names, etc.
+ * Addon names (engine components shown on configuration screens) are still translated to
+ * the current UI language via [addonName].
  *
- * Unknown names fall back to the raw canonical name (usually English), which keeps
- * overseas builds free of hard-coded Chinese in English UI.
+ * Unknown names fall back to the raw canonical name (usually English).
  */
 object NameLocalization {
 
-    private val imeNameMapZh = mapOf(
+    // Canonical native display names for input methods, following common market practice:
+    // every IME is labelled in its own language regardless of the system UI language.
+    private val imeNativeNames = mapOf(
+        "English" to "English",
+        "Keyboard-English" to "English",
+        "Keyboard" to "Keyboard",
         "Pinyin" to "拼音",
         "Shuangpin" to "双拼",
         "Wubi" to "五笔",
@@ -28,38 +34,8 @@ object NameLocalization {
         "Dianbaoma" to "电报码",
         "Ziranma" to "自然码",
         "Chewing" to "注音",
-        "Anthy" to "日文",
-        "Hangul" to "韩文",
-        "Keyboard" to "键盘",
-        "Keyboard-English" to "英文键盘",
-    )
-
-    private val imeNameMapJa = mapOf(
-        "Pinyin" to "ピンイン",
-        "Shuangpin" to "双拼",
-        "Wubi" to "五筆",
-        "Wubi Pinyin" to "五筆拼音",
-        "Dianbaoma" to "電報碼",
-        "Ziranma" to "自然碼",
-        "Chewing" to "注音",
-        "Anthy" to "Anthy",
-        "Hangul" to "ハングル",
-        "Keyboard" to "キーボード",
-        "Keyboard-English" to "英語キーボード",
-    )
-
-    private val imeNameMapKo = mapOf(
-        "Pinyin" to "병음",
-        "Shuangpin" to "쌍병",
-        "Wubi" to "오필",
-        "Wubi Pinyin" to "오필병음",
-        "Dianbaoma" to "전보마",
-        "Ziranma" to "자연마",
-        "Chewing" to "주음",
-        "Anthy" to "Anthy",
-        "Hangul" to "한글",
-        "Keyboard" to "키보드",
-        "Keyboard-English" to "영어 키보드",
+        "Anthy" to "日本語",
+        "Hangul" to "한국어",
     )
 
     private val addonNameMapZh = mapOf(
@@ -82,13 +58,6 @@ object NameLocalization {
         "Notifications" to "通知",
     )
 
-    private fun imeNameMapFor(language: String): Map<String, String> = when {
-        language.startsWith("zh") -> imeNameMapZh
-        language.startsWith("ja") -> imeNameMapJa
-        language.startsWith("ko") -> imeNameMapKo
-        else -> emptyMap()
-    }
-
     private fun addonNameMapFor(language: String): Map<String, String> = when {
         language.startsWith("zh") -> addonNameMapZh
         else -> emptyMap()
@@ -104,19 +73,11 @@ object NameLocalization {
         }
     }
 
-    /** Attempt to translate an input method English display name for the current UI language. */
-    fun imeName(name: String): String =
-        imeNameMapFor(uiLocaleLanguage())[name] ?: name
+    /** Return the canonical native display name for an input method (market practice). */
+    fun imeName(name: String): String = imeNativeNames[name] ?: name
 
-    /** Attempt to translate an input method English display name for a specific locale. */
-    fun imeNameFor(name: String, locale: Locale): String =
-        imeNameMapFor(locale.language)[name] ?: name
-
-    /** Attempt to translate an addon English display name for the current UI language. */
+    /** Translate an addon English display name for the current UI language. */
     fun addonName(name: String): String =
         addonNameMapFor(uiLocaleLanguage())[name] ?: name
-
-    /** Attempt to translate an addon English display name for a specific locale. */
-    fun addonNameFor(name: String, locale: Locale): String =
-        addonNameMapFor(locale.language)[name] ?: name
 }
+

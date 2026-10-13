@@ -1,5 +1,15 @@
 # KBoard 输入法项目变更日志（cl）
 
+## 2026-10-13 - 输入法名称改为原生名显示并升级版本号至 1.4.13 (302)
+
+- 按 Gboard/SwiftKey/iOS 键盘选择器的通行做法，把输入法显示名从“随系统 UI 语言翻译”改为“每个输入法显示自己的原生名前缀”：英文键盘显示 `English`、拼音 `拼音`、双拼 `双拼`、五笔 `五笔`、五笔拼音 `五笔拼音`、电报码 `电报码`、自然码 `自然码`、注音 `注音`、日文(Anthy) `日本語`、韩文(Hangul) `한국어`。英文/中文/日文/韩文系统界面显示一致，不再互相翻译（如日文系统不再把拼音显示为“ピンイン”）。
+- `NameLocalization.imeName()` 改为查单一 `imeNativeNames` 表，未知名回退原名；删除不再使用的 `imeNameFor`/`addonNameFor(locale)` 与 ja/ko/zh ime 映射，保留 addon 名称仍按系统 UI 语言翻译（`addonName()` 不变）。
+- 影响面：Add 语言弹窗、输入语言列表、输入法切换弹窗、空格键/切换键输入法标签等所有 `NameLocalization.imeName()` 调用点。
+- 校验：Windows 本机 `:app:compileDebugKotlin --offline` BUILD SUCCESSFUL；WSL `~/kboard-final` 正式签名 release 构建 `BUILD SUCCESSFUL in 5m12s`，产出 `bin/com.newlink.etoe.eboard-1.4.12-292-arm64-v8a-i18n-native-release.apk`（57,919,705 字节，SHA-256 `0a544952f6ac9dd5db51d639883f9290efaa1db4de12a4067def8e4f8a50af8e`），v1/v2 验签通过，证书 SHA-256 `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`。
+- 实机复验（ETOE AI DOCK，en-US，arm64-v8a）：覆盖安装成功、数据保留；Add 语言弹窗按原生名显示 `拼音/双拼/五笔/五笔拼音/电报码/自然码/注音/日本語/한국어`；默认已启用仅 `English`；全程 logcat 无 FATAL/ANR。
+- `fcitx5-android/build-logic/convention/src/main/kotlin/Versions.kt`：`baseVersionCode` 29→30（arm64 产物 versionCode=302），`baseVersionName` 1.4.12→1.4.13；`fcitx5-android/gradle.properties` `buildVersionName` 1.4.12→1.4.13。
+- 上一版本 1.4.12/292 已包含输入法显示名改为原生名（English/拼音/注音/日本語/한국어）、单 APK 中/英/繁/日/韩内置等本轮改动；本次仅升级版本号，未改功能。
+
 ## 2026-10-13 - ETOE 单APK 中/英/繁/日/韩 打包验证（WSL release 构建通过）
 
 - 将 Windows `D:\work\kborad`（ETOE 分支）工作区改动同步到 WSL `/home/newlink/kboard-final`：新增 `lib/fcitx5-anthy`、`lib/fcitx5-hangul`、`lib/fcitx5-chewing` 三模块；更新 `settings.gradle.kts`、`app/build.gradle.kts`（includeLibs+dependencies）、`app/src/main/cpp/CMakeLists.txt`（find_package/copy-fcitx5-modules/prebuilt-assets）、`utils/NameLocalization.kt`（按系统 UI 语言本地化，en 英文、zh 中文、ja/ko 各自名称）。其余 7 个 i18n 源码文件此前已同步且核对一致，未重复覆盖。
@@ -2696,3 +2706,7 @@ KEMI 设置页品牌化与动态名称中文化。
 - 正式 `com.newlink.kemi.kboard` Release 1.4.6+232 构建成功（Kotlin、R8、Lint Vital）；APK `fcitx5-android/build/kboard.apk` SHA-256 为 `d3104bf48313f7830c9e00d61a43bed7190af4fc012552372aeab5c0cffd3fe5`，v1/v2 签名有效，平台证书指纹 `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`。75 `adb install -r` 成功，system UID 1000、默认 IME 和用户数据均保留。
 - 真机专项：在网络仍缺少 `VALIDATED` 时，极简、普通、全局模式语音键截图均呈可用状态；每个模式分别做一次 70ms 短按，日志均出现对应 `iFlytek ASR gesture=Down/Up` 且保持 `Idle`，没有被网络预检拦截，也没有启动录音。截图为 `/private/tmp/kboard75-voice-fix-before-input.png`、`/private/tmp/kboard75-voice-fix-normal.png`、`/private/tmp/kboard75-voice-fix-global-late.png`。该窗口未见新 FATAL/ANR。
 - 边界：本次未作实际录音、ASR 服务连接或文字回填，不得把按钮恢复误报为端到端语音识别通过；完整发布稳定性门禁仍为 BLOCK。本次只完成 75 的针对性修复验证，未推送其他设备。\r\n
+
+
+
+
