@@ -374,6 +374,9 @@
     <string name="market_update_failed">Unable to check for updates. Please try again later.</string>
     <string name="market_update_title">KBoard update available</string>
     <string name="market_update_message">A new version %1$s is available. Upgrade now?</string>
+    <string name="market_update_confirm_title">Confirm install</string>
+    <string name="market_update_confirm_message">Install version %1$s now?</string>
+    <string name="market_update_cancel">Cancel</string>
     <string name="market_update_later">Later</string>
     <string name="market_update_upgrade">Update now</string>
     <string name="market_update_downloading">Downloading update…</string>

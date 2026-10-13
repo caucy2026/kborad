@@ -18,6 +18,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlin.coroutines.resume
 import kotlinx.coroutines.Dispatchers
 import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.OkHttpClient
@@ -120,11 +122,18 @@ class MarketUpdateController(private val activity: AppCompatActivity) {
                     }
                 }
                 if (progress.isShowing) progress.dismiss()
+                if (!confirmInstall(update)) return@launch
                 message(R.string.market_update_installing)
                 try {
                     MarketUpdateInstaller.install(activity, apk)
-                } catch (_: IllegalStateException) {
-                    message(R.string.market_update_install_failed)
+                } catch (installEx: Exception) {
+                    Timber.w(installEx, "KBoard package-installer install failed; trying silent install")
+                    try {
+                        MarketUpdateInstaller.silentInstall(activity, apk)
+                    } catch (silentEx: Exception) {
+                        Timber.w(silentEx, "KBoard silent install fallback failed")
+                        message(R.string.market_update_install_failed)
+                    }
                 }
             } catch (cancelled: CancellationException) {
                 throw cancelled
@@ -137,6 +146,24 @@ class MarketUpdateController(private val activity: AppCompatActivity) {
             }
         }
     }
+
+
+    /** Default gate: ask the user to confirm the install before committing it. */
+    private suspend fun confirmInstall(update: MarketUpdate): Boolean =
+        suspendCancellableCoroutine { cont ->
+            val dialog = AlertDialog.Builder(activity)
+                .setTitle(R.string.market_update_confirm_title)
+                .setMessage(activity.getString(R.string.market_update_confirm_message, update.versionName))
+                .setPositiveButton(R.string.market_update_upgrade) { _, _ ->
+                    if (cont.isActive) cont.resume(true)
+                }
+                .setNegativeButton(R.string.market_update_cancel) { _, _ ->
+                    if (cont.isActive) cont.resume(false)
+                }
+                .setCancelable(false)
+                .show()
+            cont.invokeOnCancellation { runCatching { dialog.dismiss() } }
+        }
 
     private suspend fun check(localCode: Long, force: Boolean = false) {
         if (current.value == MarketVersionState.Checking) return

@@ -1,3 +1,15 @@
+## 2026-10-13 - 更新升级链路修复（确认安装 + PackageInstaller 会话 + 静默兜底）与 1.4.13/302 版本记录
+
+- 版本恢复：`fcitx5-android/build-logic/convention/src/main/kotlin/Versions.kt` `baseVersionCode` 28→30、`baseVersionName` 1.4.11→1.4.13；`fcitx5-android/gradle.properties` `buildVersionName` 1.4.11→1.4.13（arm64 versionCode 302）。当前仓库 HEAD 即 1.4.13/302。
+- 修复“下载失败”根因：`MarketUpdateInstaller.download()` 原先用 `"$target.name.part"` 拼接临时文件名，Kotlin 会把整个绝对路径插进文件名，生成形如 `.../cache/.../cache/kboard-update-<code>.apk.name.part` 的路径，父目录不存在，`FileOutputStream` 抛 `open failed: ENOENT` 导致秒级“下载失败”。改为 `${target.name}.part` 后下载/校验成功。
+- 安装策略调整为“下载后应用内确认弹窗 + 默认 PackageInstaller 会话安装 + 失败静默安装兜底”：
+  - 下载校验（size/SHA-256/平台签名）完成后先弹应用内确认弹窗（新增 `market_update_confirm_title/message/cancel` 中英文文案），用户选“升级并安装”才提交安装，选“取消”则不安装保持当前版本；
+  - `install()` 使用 `PackageInstaller` 会话提交；系统要求确认时通过 `ACTION_INSTALL_PACKAGE` + `EXTRA_PACKAGE_INSTALL_SESSION` 拉起系统确认页并等待最终结果；
+  - install 抛异常时回退 `silentInstall()`（忽略 `PENDING_USER_ACTION`，纯静默等待最终结果）；
+  - Manifest 增加 `android.permission.INSTALL_PACKAGES`（配合平台签名 system 应用）；移除 FileProvider/ACTION_VIEW 兜底路径。
+- 真机验证（192.168.1.153:5555，system UID 1000）：装 1.4.11/282 包 → 检测到 1.4.12/292 → 下载校验通过 → 弹出 `Confirm install` → 点 UPDATE NOW → `PACKAGE_ADDED`，设备升级为 versionCode 292/1.4.12；确认弹窗与静默安装路径均已验证。
+- 1.4.13/302 打包与实机验证（此前完成）：将 ETOE 分支版本改动同步到 WSL `~/kboard-final`（LF 规范化后 sha256 核对通过），正式签名 release 构建 `BUILD SUCCESSFUL in 6m20s`，产出 `bin/com.newlink.etoe.eboard-1.4.13-302-arm64-v8a-i18n-native-release.apk`（57,919,687 字节，SHA-256 `c36f3b293ee930cbaded6dbf705154c8a8a94e822f9a1d827f50d26ab5f554dd`），package `com.newlink.etoe.eboard` versionCode `302` versionName `1.4.13`，arm64-v8a；apksigner v1/v2 验证通过，证书 SHA-256 `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`。实机（ETOE AI DOCK，en-US）覆盖安装成功、数据保留，logcat 无 FATAL/ANR。
+
 # KBoard 输入法项目变更日志（cl）
 
 ## 2026-10-13 - 输入法名称改为原生名显示并升级版本号至 1.4.13 (302)

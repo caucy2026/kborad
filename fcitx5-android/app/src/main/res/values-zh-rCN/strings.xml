@@ -358,6 +358,9 @@
     <string name="market_update_failed">检查失败，请稍后重试</string>
     <string name="market_update_title">KBoard 有新版本</string>
     <string name="market_update_message">发现新版本 %1$s，是否立即升级？</string>
+    <string name="market_update_confirm_title">确认安装</string>
+    <string name="market_update_confirm_message">确定现在安装版本 %1$s 吗？</string>
+    <string name="market_update_cancel">取消</string>
     <string name="market_update_later">稍后</string>
     <string name="start_voice_input">开始语音输入</string>
     <string name="stop_voice_input">停止语音输入</string>
