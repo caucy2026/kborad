@@ -1,5 +1,61 @@
 # KBoard 输入法项目变更日志（cl）
 
+## 2026-10-13 - ETOE 单APK 中/英/繁/日/韩 打包验证（WSL release 构建通过）
+
+- 将 Windows `D:\work\kborad`（ETOE 分支）工作区改动同步到 WSL `/home/newlink/kboard-final`：新增 `lib/fcitx5-anthy`、`lib/fcitx5-hangul`、`lib/fcitx5-chewing` 三模块；更新 `settings.gradle.kts`、`app/build.gradle.kts`（includeLibs+dependencies）、`app/src/main/cpp/CMakeLists.txt`（find_package/copy-fcitx5-modules/prebuilt-assets）、`utils/NameLocalization.kt`（按系统 UI 语言本地化，en 英文、zh 中文、ja/ko 各自名称）。其余 7 个 i18n 源码文件此前已同步且核对一致，未重复覆盖。
+- 加密/乱码检查：同步前对 11 个目标文件逐序做 Windows `Get-FileHash` 与 WSL `/mnt/d` 读出 `sha256sum` 比对，全部 MATCH（未遇 EFS 加密乱码）；settings.gradle.kts 在 Windows 侧为 CRLF，复制时统一转为 LF，并再次核对 LF 规范化 SHA-256 一致。
+- 构建：WSL 使用仓库正式签名凭据运行 `fcitx5-android/scripts/assemble-release-local.sh`（`-Dorg.gradle.workers.max=2`）。首次失败定位到 `app/src/main/cpp/CMakeLists.txt` 中 `anthy-unicode.conf` 相对路径少一级 `../`（从 `app/src/main/cpp` 需 `../../../../plugin/...`），修正后 `BUILD SUCCESSFUL in 3m46s`，R8/lintVitalRelease 通过。
+- 产出：`bin/com.newlink.etoe.eboard-1.4.12-292-arm64-v8a-i18n-multilang-release.apk`（57,920,024 字节），SHA-256 `4895accbf7e3d6aef480b3d142e24635e23c5d1010c536e165af9208b519cc47`，package `com.newlink.etoe.eboard` versionCode `292` versionName `1.4.12`，arm64-v8a。
+- 验签：apksigner v1/v2 通过，证书 SHA-256 `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`（AOSP/平台正式证书）。
+- APK 内容核对：`lib/arm64-v8a/libanthy.so`/`libhangul.so`/`libchewing.so` 均已打包；`assets/usr/share/fcitx5/inputmethod/anthy.conf`/`hangul.conf`/`chewing.conf` 及词典（anthy.dic、libchewing/*.dat、libhangul/hanja）均存在；原有拼音/双拼/码表/英文等模块保留。
+- 范围：本轮完成同步+原生单APK集成+正式签名构建+验签与 APK 静态核对；未安装设备（当前 adb 仅 `TB335FC/com.newlinksz.kemi.remote`，非 ETOE 键盘目标），英文/中文/繁/日/韩实机切换与 Add 弹窗国际化的设备验收仍待做。
+
+
+## 2026-10-12 - 输入法名称国际化 + 日/韩/繁单APK集成（脚手架）
+
+- 输入法/Addon 名称国际化：NameLocalization.imeName/addonName 改为按系统 UI 语言返回，en 显示英文原名，zh 显示中文，ja/ko 提供各自名称，未知名称回退英文。影响 Add 输入法弹窗、输入语言列表、输入法切换弹窗、空格键输入法标签等共享调用点；新增 imeNameFor/addonNameFor(locale) 便于测试。已通过 :app:compileDebugKotlin --offline（BUILD SUCCESSFUL）。
+- 单 APK 内置 日(Anthy)/韩(Hangul)/繁(Chewing)：新增 lib/fcitx5-anthy、lib/fcitx5-hangul、lib/fcitx5-chewing 三个原生 lib 模块（复用 plugin/*/src/main/cpp 中已存放的 addon 源码与 prebuilt 词典/静态库），并接入 app 依赖、fcitxComponent.includeLibs、app CMakeLists 的 find_package / copy-fcitx5-modules / prebuilt-assets。
+- 状态：Gradle 项目模型与依赖解析通过（projects 列出新模块；各模块 help 任务通过；:app:compileDebugKotlin BUILD SUCCESSFUL）。原生 .so 构建未在本 Windows 会话验证：prefab cli 未缓存，且配置的 Gradle 代理 127.0.0.1:7897 拒绝连接，离线/在线均无法下载 com.google.prefab:cli；需在仓库常态 WSL release 环境构建。设备会话此前已断开，实机验收待设备重连。
+
+
+
+## 2026-10-12 - ETOE 1.4.12/292 i18n 包设备装验
+
+- 在已连接 H730（192.168.1.169:5555，ETOE_AI_DOCK，en-US locale，Android 12）上覆盖安装 bin/com.newlink.etoe.eboard-1.4.12-292-arm64-v8a-i18n-release.apk（SHA-256 86935ACBA8748FA443D9355C5D7C692EFF333ABB3B7DF6E023DB1B7AAD73BBC4，与打包记录一致）。
+- 安装：adb shell pm install -r /data/local/tmp/eboard-i18n.apk 成功；默认 IME（com.newlink.etoe.eboard/FcitxInputMethodService）与 system uid 1000 保持，未做 pm clear。adb install -r 流式安装返回空错误，改用 push+pm install 后成功（网络慢，0.3MB/s）。
+- 验签：v1/v2 通过，证书 SHA-256 c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8。
+- 生效验证（截图+Windows OCR）：
+  - 桌面键盘 Ctrl 长按提示按 en-US locale 渲染为英文：Select All/Copy/Find/Find Next/New Tab/Switch Chinese-English/Start-End of Paragraph 等。
+  - 桌面键盘 Shift 长按提示英文：Swap（反向切换）/Context Menu 等。
+  - 空格/当前输入法标签显示 English（NameLocalization 不再把 English 映射为“英文”）。
+  - aapt 确认 APK 内 EN 与 zh-rCN 两套 desktop_hint_*/desktop_shortcut_placeholder 资源均在；静态核对 80 个 Kotlin 资源引用与两语言 strings.xml 全部匹配，无缺失/多余。
+- 其他 bug 检查：修改路径无 FATAL EXCEPTION/ANR/Resources 未找到异常；未做中文(locale)切换、语音端到端、输入法切换弹窗、真实物理键序列验证。剩余风险：仅验证 en-US 桌面键盘渲染与空间标签；zh-CN 中文/双语验收仍待做。
+
+## 2026-10-12 - ETOE 分支 i18n 变更重打包 1.4.12/292 正式签名 Release
+
+- 在 `ETOE` 分支（HEAD `cd271761`）基础上，将工作区内未提交的桌面键盘提示/输入法名称资源化改动（DesktopKeyboard.kt、KeyView.kt、TextKeyboard.kt、InputMethodData.kt、NameLocalization.kt、values/strings.xml、values-zh-rCN/strings.xml，共 7 个源码文件）同步到 WSL `/home/newlink/kboard-final` 后重新打包，版本仍为 1.4.12/292。
+- 同步方式：因 Windows→WSL 直接读 `/mnt/d` 可能遇到文件被加密/乱码问题，本次采用工作区既有做法——用 `git diff` 生成本地补丁（LF），在 WSL `git apply` 后对 7 个变更文件逐一核对 LF 规范化 SHA-256，全部 MATCH。
+- 构建：`assemble-release-local.sh`（凭据取自本机私密存储，`-Dorg.gradle.workers.max=2`）`BUILD SUCCESSFUL in 5m24s`，R8/lintVitalRelease 通过。
+- APK：`bin/com.newlink.etoe.eboard-1.4.12-292-arm64-v8a-i18n-release.apk`，45,864,471 字节，arm64-v8a，SHA-256 `86935ACBA8748FA443D9355C5D7C692EFF333ABB3B7DF6E023DB1B7AAD73BBC4`。
+- `apksigner verify --verbose --print-certs`：v1/v2 验签通过；证书 SHA-256 `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`。
+- 范围：仅同步+重新签名打包+验签；未安装设备，未做双语/桌面键盘/语音实机验收。
+
+## 2026-10-12 - 桌面键盘/输入法可见文案国际化（资源化）
+
+- 将 DesktopKeyboard 全部快捷键提示（Ctrl/Alt/Cmd/Shift 共 69 条）从硬编码中文改为 Android 字符串资源 desktop_hint_*，渲染时用 context.getString() 取值；KeyView 组合功能占位也改为资源。
+- TextKeyboard 空格键标签改用 NameLocalization.imeName(displayName)，移除硬编码“拼音”；输入法切换弹窗 InputMethodData 对 Fcitx 输入法名称也走 NameLocalization，与设置→输入语言显示名保持一致。
+- 新增 values/strings.xml（英文默认）与 values-zh-rCN/strings.xml（简体中文）各 70 个条目，无重复；代码中 70 个资源引用与定义逐一核对匹配。
+- 变更文件：DesktopKeyboard.kt、KeyView.kt、TextKeyboard.kt、InputMethodData.kt、values/strings.xml、values-zh-rCN/strings.xml。
+- 按用户要求本轮暂不编译/不装机；资源与引用已静态交叉核对，编译与双语设备验收留待后续。
+
+## 2026-10-12 - 语音输入界面英文输入法显示为 English
+
+- 根因：NameLocalization.kt 的输入法显示名映射把 Fcitx 内部 English 翻译为中文 英文，导致语音输入界面 input methods 语言列表中英文输入法显示为“英文”。
+- 变更：移除 "English" to "英文" 映射；未匹配到其他映射时保持原始英文显示名 English。Keyboard-English 等其余映射不动。
+- 变更文件：fcitx5-android/app/src/main/java/org/fcitx/fcitx5/android/utils/NameLocalization.kt。
+- 验证：gradlew.bat :app:compileDebugKotlin --offline 通过（BUILD SUCCESSFUL），仅既有无关 deprecation 警告。
+- 剩余风险：当前无连接设备，未做 APK 安装、进程重启和实机截图验收；本次仅显示名文案变更，不影响 ASR 鉴权、权限或网络策略。
+
 ## 2026-10-10 - ETOE 分支 1.4.12/292 正式签名 Release 包
 
 - 在 `ETOE` 分支（HEAD `d12976c5`，仅升版本号）基础上，将 `baseVersionCode` 28→29、`baseVersionName`/`buildVersionName` 1.4.11→1.4.12（arm64 versionCode=292）后重新打包。仍使用仓库根 `debug.keystore`（H730 平台/正式签名证书，alias `androiddebugkey`）正式签名。
@@ -2639,4 +2695,4 @@ KEMI 设置页品牌化与动态名称中文化。
 - 改动：`KawaiiBarComponent.kt` 的 `isNetworkAvailableForVoice()` 不再把 `NET_CAPABILITY_VALIDATED` 当作启用语音的必要条件；仍要求活动网络具有 `INTERNET` 及受支持的传输类型，实际连接失败继续由现有 ASR 错误流程处理。未修改录音权限、识别、提交、按钮布局或其他输入功能。
 - 正式 `com.newlink.kemi.kboard` Release 1.4.6+232 构建成功（Kotlin、R8、Lint Vital）；APK `fcitx5-android/build/kboard.apk` SHA-256 为 `d3104bf48313f7830c9e00d61a43bed7190af4fc012552372aeab5c0cffd3fe5`，v1/v2 签名有效，平台证书指纹 `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`。75 `adb install -r` 成功，system UID 1000、默认 IME 和用户数据均保留。
 - 真机专项：在网络仍缺少 `VALIDATED` 时，极简、普通、全局模式语音键截图均呈可用状态；每个模式分别做一次 70ms 短按，日志均出现对应 `iFlytek ASR gesture=Down/Up` 且保持 `Idle`，没有被网络预检拦截，也没有启动录音。截图为 `/private/tmp/kboard75-voice-fix-before-input.png`、`/private/tmp/kboard75-voice-fix-normal.png`、`/private/tmp/kboard75-voice-fix-global-late.png`。该窗口未见新 FATAL/ANR。
-- 边界：本次未作实际录音、ASR 服务连接或文字回填，不得把按钮恢复误报为端到端语音识别通过；完整发布稳定性门禁仍为 BLOCK。本次只完成 75 的针对性修复验证，未推送其他设备。
+- 边界：本次未作实际录音、ASR 服务连接或文字回填，不得把按钮恢复误报为端到端语音识别通过；完整发布稳定性门禁仍为 BLOCK。本次只完成 75 的针对性修复验证，未推送其他设备。\r\n

@@ -326,52 +326,117 @@ class DesktopKeyboard private constructor(
 
         // Cross-application conventional shortcuts. The target application remains the authority:
         // these labels preview the real modifier+key event that KBoard sends, not an app command.
-        private val CtrlShortcutHints = mapOf(
-            "A" to "全选", "B" to "粗体", "C" to "复制", "D" to "收藏",
-            "F" to "查找", "G" to "下一个", "H" to "替换", "I" to "斜体",
-            "K" to "插入链接", "L" to "地址栏", "N" to "新建文档", "O" to "打开",
-            "P" to "打印", "R" to "刷新", "S" to "保存", "T" to "新标签",
-            "U" to "下划线", "V" to "粘贴", "W" to "关闭", "X" to "剪切",
-            "Y" to "重做", "Z" to "撤销", "Tab" to "下一标签",
-            "Backspace" to "删除整词", "←" to "上一词", "→" to "下一词",
-            "↑" to "段落开头", "↓" to "段落结尾", " " to "切换中英",
-            "-" to "缩小", "=" to "放大", "0" to "重置缩放"
+        private val CtrlShortcutHints: Map<String, Int> = mapOf(
+            "A" to R.string.desktop_hint_select_all,
+            "B" to R.string.desktop_hint_bold,
+            "C" to R.string.desktop_hint_copy,
+            "D" to R.string.desktop_hint_bookmark,
+            "F" to R.string.desktop_hint_find,
+            "G" to R.string.desktop_hint_find_next,
+            "H" to R.string.desktop_hint_replace,
+            "I" to R.string.desktop_hint_italic,
+            "K" to R.string.desktop_hint_insert_link,
+            "L" to R.string.desktop_hint_address_bar,
+            "N" to R.string.desktop_hint_new_document,
+            "O" to R.string.desktop_hint_open,
+            "P" to R.string.desktop_hint_print,
+            "R" to R.string.desktop_hint_refresh,
+            "S" to R.string.desktop_hint_save,
+            "T" to R.string.desktop_hint_new_tab,
+            "U" to R.string.desktop_hint_underline,
+            "V" to R.string.desktop_hint_paste,
+            "W" to R.string.desktop_hint_close,
+            "X" to R.string.desktop_hint_cut,
+            "Y" to R.string.desktop_hint_redo,
+            "Z" to R.string.desktop_hint_undo,
+            "Tab" to R.string.desktop_hint_next_tab,
+            "Backspace" to R.string.desktop_hint_delete_word,
+            "←" to R.string.desktop_hint_previous_word,
+            "→" to R.string.desktop_hint_next_word,
+            "↑" to R.string.desktop_hint_start_of_paragraph,
+            "↓" to R.string.desktop_hint_end_of_paragraph,
+            " " to R.string.desktop_hint_switch_cn_en,
+            "-" to R.string.desktop_hint_zoom_out,
+            "=" to R.string.desktop_hint_zoom_in,
+            "0" to R.string.desktop_hint_reset_zoom
         )
 
-        private val CtrlShiftShortcutHints = CtrlShortcutHints + mapOf(
-            "T" to "恢复标签", "N" to "无痕窗口", "V" to "纯文本粘贴",
-            "S" to "另存为", "Z" to "重做", "Tab" to "上一标签",
-            "←" to "选到词首", "→" to "选到词尾",
-            "↑" to "选到段首", "↓" to "选到段尾"
+        private val CtrlShiftShortcutHints: Map<String, Int> = CtrlShortcutHints + mapOf(
+            "T" to R.string.desktop_hint_reopen_tab,
+            "N" to R.string.desktop_hint_private_window,
+            "V" to R.string.desktop_hint_paste_plain_text,
+            "S" to R.string.desktop_hint_save_as,
+            "Z" to R.string.desktop_hint_redo,
+            "Tab" to R.string.desktop_hint_previous_tab,
+            "←" to R.string.desktop_hint_select_to_word_start,
+            "→" to R.string.desktop_hint_select_to_word_end,
+            "↑" to R.string.desktop_hint_select_to_para_start,
+            "↓" to R.string.desktop_hint_select_to_para_end
         )
 
-        private val AltShortcutHints = mapOf(
-            "Tab" to "切换窗口", "F4" to "关闭窗口", "Enter" to "属性",
-            "←" to "后退", "→" to "前进", "↑" to "上一级",
-            "↓" to "展开菜单", " " to "窗口菜单"
+        private val AltShortcutHints: Map<String, Int> = mapOf(
+            "Tab" to R.string.desktop_hint_switch_window,
+            "F4" to R.string.desktop_hint_close_window,
+            "Enter" to R.string.desktop_hint_properties,
+            "←" to R.string.desktop_hint_back,
+            "→" to R.string.desktop_hint_forward,
+            "↑" to R.string.desktop_hint_up_one_level,
+            "↓" to R.string.desktop_hint_open_menu,
+            " " to R.string.desktop_hint_window_menu
         )
 
-        private val CmdShortcutHints = mapOf(
-            "A" to "全选", "B" to "粗体", "C" to "复制", "F" to "查找",
-            "H" to "隐藏", "I" to "斜体", "K" to "插入链接", "L" to "地址栏",
-            "M" to "最小化", "N" to "新建文档", "O" to "打开", "P" to "打印",
-            "Q" to "退出", "R" to "刷新", "S" to "保存", "T" to "新标签",
-            "U" to "下划线", "V" to "粘贴", "W" to "关闭", "X" to "剪切",
-            "Z" to "撤销", "Tab" to "切换应用", " " to "系统搜索",
-            "←" to "行首", "→" to "行尾", "↑" to "文首", "↓" to "文尾",
-            "-" to "缩小", "=" to "放大", "0" to "重置缩放"
+        private val CmdShortcutHints: Map<String, Int> = mapOf(
+            "A" to R.string.desktop_hint_select_all,
+            "B" to R.string.desktop_hint_bold,
+            "C" to R.string.desktop_hint_copy,
+            "F" to R.string.desktop_hint_find,
+            "H" to R.string.desktop_hint_hide,
+            "I" to R.string.desktop_hint_italic,
+            "K" to R.string.desktop_hint_insert_link,
+            "L" to R.string.desktop_hint_address_bar,
+            "M" to R.string.desktop_hint_minimize,
+            "N" to R.string.desktop_hint_new_document,
+            "O" to R.string.desktop_hint_open,
+            "P" to R.string.desktop_hint_print,
+            "Q" to R.string.desktop_hint_quit,
+            "R" to R.string.desktop_hint_refresh,
+            "S" to R.string.desktop_hint_save,
+            "T" to R.string.desktop_hint_new_tab,
+            "U" to R.string.desktop_hint_underline,
+            "V" to R.string.desktop_hint_paste,
+            "W" to R.string.desktop_hint_close,
+            "X" to R.string.desktop_hint_cut,
+            "Z" to R.string.desktop_hint_undo,
+            "Tab" to R.string.desktop_hint_switch_app,
+            " " to R.string.desktop_hint_system_search,
+            "←" to R.string.desktop_hint_start_of_line,
+            "→" to R.string.desktop_hint_end_of_line,
+            "↑" to R.string.desktop_hint_start_of_document,
+            "↓" to R.string.desktop_hint_end_of_document,
+            "-" to R.string.desktop_hint_zoom_out,
+            "=" to R.string.desktop_hint_zoom_in,
+            "0" to R.string.desktop_hint_reset_zoom
         )
 
-        private val CmdShiftShortcutHints = CmdShortcutHints + mapOf(
-            "3" to "全屏截图", "4" to "区域截图", "5" to "截图工具",
-            "T" to "恢复标签", "N" to "新建文件夹", "S" to "另存为",
-            "Z" to "重做", "Tab" to "反向切换",
-            "←" to "选到行首", "→" to "选到行尾",
-            "↑" to "选到文首", "↓" to "选到文尾"
+        private val CmdShiftShortcutHints: Map<String, Int> = CmdShortcutHints + mapOf(
+            "3" to R.string.desktop_hint_fullscreen_screenshot,
+            "4" to R.string.desktop_hint_region_screenshot,
+            "5" to R.string.desktop_hint_screenshot_tool,
+            "T" to R.string.desktop_hint_reopen_tab,
+            "N" to R.string.desktop_hint_new_folder,
+            "S" to R.string.desktop_hint_save_as,
+            "Z" to R.string.desktop_hint_redo,
+            "Tab" to R.string.desktop_hint_switch_back,
+            "←" to R.string.desktop_hint_select_to_line_start,
+            "→" to R.string.desktop_hint_select_to_line_end,
+            "↑" to R.string.desktop_hint_select_to_doc_start,
+            "↓" to R.string.desktop_hint_select_to_doc_end
         )
 
-        private val ShiftShortcutHints = mapOf(
-            "Tab" to "反向切换", "Enter" to "换行", "F10" to "右键菜单"
+        private val ShiftShortcutHints: Map<String, Int> = mapOf(
+            "Tab" to R.string.desktop_hint_switch_back,
+            "Enter" to R.string.desktop_hint_new_line,
+            "F10" to R.string.desktop_hint_context_menu
         )
     }
 
@@ -689,7 +754,7 @@ class DesktopKeyboard private constructor(
             // The desktop space reserves "English" as stable measure text, but the shortcut
             // table deliberately uses a single blank as the semantic space-key identifier.
             val semanticLabel = if (key.id == R.id.button_space) " " else label
-            key.setShortcutHint(hints[semanticLabel])
+            key.setShortcutHint(hints[semanticLabel]?.let { context.getString(it) })
         }
     }
 

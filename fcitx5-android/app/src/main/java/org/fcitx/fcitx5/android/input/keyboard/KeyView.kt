@@ -444,7 +444,7 @@ open class TextKeyView(
             includeFontPadding = false
             maxLines = 1
             alpha = 0f
-            text = "组合功能"
+            text = context.getString(R.string.desktop_shortcut_placeholder)
             setTextSize(TypedValue.COMPLEX_UNIT_DIP, 8.5f)
             setTypeface(typeface, Typeface.NORMAL)
             setTextColor(DESKTOP_SHORTCUT_HINT_COLOR)

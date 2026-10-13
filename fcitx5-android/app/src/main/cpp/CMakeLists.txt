@@ -23,6 +23,9 @@ find_package(LibIMETable MODULE)
 
 find_package(fcitx5-lua REQUIRED CONFIG)
 find_package(fcitx5-chinese-addons REQUIRED CONFIG)
+find_package(fcitx5-anthy REQUIRED CONFIG)
+find_package(fcitx5-hangul REQUIRED CONFIG)
+find_package(fcitx5-chewing REQUIRED CONFIG)
 
 include("${FCITX_INSTALL_CMAKECONFIG_DIR}/Fcitx5Utils/Fcitx5CompilerSettings.cmake")
 
@@ -77,6 +80,9 @@ add_custom_target(copy-fcitx5-modules
         $<TARGET_PROPERTY:fcitx5-chinese-addons::fullwidth,IMPORTED_LOCATION>
         $<TARGET_PROPERTY:fcitx5-chinese-addons::pinyinhelper,IMPORTED_LOCATION>
         $<TARGET_PROPERTY:fcitx5-chinese-addons::punctuation,IMPORTED_LOCATION>
+        $<TARGET_PROPERTY:fcitx5-anthy::anthy,IMPORTED_LOCATION>
+        $<TARGET_PROPERTY:fcitx5-hangul::hangul,IMPORTED_LOCATION>
+        $<TARGET_PROPERTY:fcitx5-chewing::chewing,IMPORTED_LOCATION>
         ${CMAKE_LIBRARY_OUTPUT_DIRECTORY}
         COMMENT "Copying fcitx5 module libraries to :app"
         )
@@ -88,3 +94,10 @@ install(DIRECTORY "${PREBUILT_DIR}/chinese-addons-data/pinyinhelper" DESTINATION
 install(DIRECTORY "${PREBUILT_DIR}/libime/table" DESTINATION "${FCITX_INSTALL_PKGDATADIR}" COMPONENT prebuilt-assets)
 install(DIRECTORY "${PREBUILT_DIR}/libime/data/" DESTINATION "${FCITX_INSTALL_DATADIR}/libime" COMPONENT prebuilt-assets)
 install(DIRECTORY "${PREBUILT_DIR}/opencc/data/" DESTINATION "${FCITX_INSTALL_DATADIR}/opencc" COMPONENT prebuilt-assets)
+# anthy (Japanese)
+install(FILES "${PREBUILT_DIR}/anthy-dict/anthy.dic" DESTINATION "${FCITX_INSTALL_DATADIR}/anthy" COMPONENT prebuilt-assets)
+install(FILES "${CMAKE_CURRENT_SOURCE_DIR}/../../../../plugin/anthy/src/main/cpp/anthy-unicode.conf" DESTINATION "${FCITX_INSTALL_DATADIR}/anthy" COMPONENT prebuilt-assets)
+# hangul (Korean)
+install(DIRECTORY "${PREBUILT_DIR}/libhangul/data/libhangul" DESTINATION "${FCITX_INSTALL_DATADIR}" COMPONENT prebuilt-assets)
+# chewing (Traditional Chinese)
+install(DIRECTORY "${PREBUILT_DIR}/chewing-dict/" DESTINATION "${FCITX_INSTALL_DATADIR}/libchewing" COMPONENT prebuilt-assets)

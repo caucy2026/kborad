@@ -88,7 +88,10 @@ fcitxComponent {
         "fcitx5",
         "fcitx5-lua",
         "libime",
-        "fcitx5-chinese-addons"
+        "fcitx5-chinese-addons",
+        "fcitx5-anthy",
+        "fcitx5-hangul",
+        "fcitx5-chewing"
     )
     // exclude (delete immediately after install) tables that nobody would use
     excludeFiles = listOf("cangjie", "erbi", "qxm", "wanfeng").map {
@@ -108,6 +111,9 @@ dependencies {
     implementation(project(":lib:fcitx5-lua"))
     implementation(project(":lib:libime"))
     implementation(project(":lib:fcitx5-chinese-addons"))
+    implementation(project(":lib:fcitx5-anthy"))
+    implementation(project(":lib:fcitx5-hangul"))
+    implementation(project(":lib:fcitx5-chewing"))
     implementation(project(":lib:common"))
     implementation(libs.kotlinx.coroutines)
     implementation(libs.kotlinx.serialization.json)

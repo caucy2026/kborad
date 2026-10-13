@@ -19,6 +19,7 @@ import org.fcitx.fcitx5.android.data.prefs.ManagedPreference
 import org.fcitx.fcitx5.android.data.theme.Theme
 import org.fcitx.fcitx5.android.input.picker.PickerWindow
 import org.fcitx.fcitx5.android.input.popup.PopupAction
+import org.fcitx.fcitx5.android.utils.NameLocalization
 import splitties.views.imageResource
 
 @SuppressLint("ViewConstructor")
@@ -253,12 +254,7 @@ class TextKeyboard(
 
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         space.mainText.text = buildString {
-            append(
-                if (
-                    ime.displayName.equals("Pinyin", ignoreCase = true) ||
-                    ime.uniqueName.equals("pinyin", ignoreCase = true)
-                ) "拼音" else ime.displayName
-            )
+            append(NameLocalization.imeName(ime.displayName))
             ime.subMode.run { label.ifEmpty { name.ifEmpty { null } } }?.let { append(" ($it)") }
         }
         if (capsState != CapsState.None) {
