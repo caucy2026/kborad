@@ -18,7 +18,7 @@ object Versions {
 
     // NOTE: increase this value to bump version code
     const val baseVersionCode = 30
-    const val baseVersionName = "1.4.13"
+    const val baseVersionName = "1.4.14"
 
     val supportedABIs = setOf("armeabi-v7a", "arm64-v8a", "x86", "x86_64")
     const val fallbackABI = "arm64-v8a"
@@ -26,9 +26,9 @@ object Versions {
     fun calculateVersionCode(abi: String = fallbackABI): Int {
         val abiId = when (abi) {
             "armeabi-v7a" -> 1
-            "arm64-v8a" -> 2
-            "x86" -> 3
-            "x86_64" -> 4
+            "arm64-v8a" -> 3
+            "x86" -> 4
+            "x86_64" -> 5
             else -> 0
         }
         return baseVersionCode * 10 + abiId

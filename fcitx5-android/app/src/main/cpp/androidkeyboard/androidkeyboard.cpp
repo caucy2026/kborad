@@ -168,6 +168,26 @@ std::vector<InputMethodEntry> AndroidKeyboardEngine::listInputMethods() {
                     .setLabel("En")
                     .setIcon("input-keyboard")
                     .setConfigurable(true)));
+    result.emplace_back(std::move(
+            InputMethodEntry("keyboard-fr", _("Français"), "fr", "androidkeyboard")
+                    .setLabel("Fr")
+                    .setIcon("input-keyboard")
+                    .setConfigurable(true)));
+    result.emplace_back(std::move(
+            InputMethodEntry("keyboard-de", _("Deutsch"), "de", "androidkeyboard")
+                    .setLabel("De")
+                    .setIcon("input-keyboard")
+                    .setConfigurable(true)));
+    result.emplace_back(std::move(
+            InputMethodEntry("keyboard-es", _("Español"), "es", "androidkeyboard")
+                    .setLabel("Es")
+                    .setIcon("input-keyboard")
+                    .setConfigurable(true)));
+    result.emplace_back(std::move(
+            InputMethodEntry("keyboard-pt", _("Português"), "pt", "androidkeyboard")
+                    .setLabel("Pt")
+                    .setIcon("input-keyboard")
+                    .setConfigurable(true)));
     return result;
 }
 

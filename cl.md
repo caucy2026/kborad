@@ -1,3 +1,20 @@
+## 2026-10-17 - 版本升级 1.4.14 (arm64 303) 并重新打包
+
+- 版本号调整：`fcitx5-android/build-logic/convention/src/main/kotlin/Versions.kt` 保持 `baseVersionCode=30`，`baseVersionName` 1.4.13→1.4.14；arm64 versionCode 由公式 `base*10+abiId` 编码改为从上一版 302 顺延为 303（arm64 abiId 2→3，x86/x86_64 顺延为 4/5）。`fcitx5-android/gradle.properties` `buildVersionName` 1.4.13→1.4.14。
+- 重新打包：在 `/home/newlink/kboard-etoe` 用 `assemble-release-local.sh --max-workers=1` 正式签名 release 构建成功。产物 `fcitx5-android/build/kboard.apk`，SHA-256 `e560f4a5bc1ac8505dc130b008d0a36a177b20a28325fc2f5d16dea4193ed045`，包名 com.newlink.etoe.eboard，versionCode 303 / versionName 1.4.14。
+- 验签与内容：apksigner 通过，签名证书 SHA-256 c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8；libandroidkeyboard.so 内已含 keyboard-us/fr/de/es/pt。已复制到 bin/com.newlink.etoe.eboard-1.4.14-303-arm64-v8a-release-multilang.apk。
+- 边界：仍未做设备覆盖安装与 Add 弹窗/切换/输入/logcat 实机验证；QWERTY 视觉布局与长按重音风险同上一版本未变更。
+
+## 2026-10-16 - 输入法缺失语言补充（法/德/西/葡）待构建验证
+
+- adb 真机勘查（ETOE AI DOCK，192.168.1.153:5555，Android 12 userdebug）：
+  - 系统产品语言 ``ro.newlink.product_locales`` = en-US, zh-CN, fr-FR, de-DE, es-ES, pt-PT, ja-JP；
+  - 已装 ``com.newlink.etoe.eboard`` 1.4.13/302 默认 IME；当前输入语言实际为 English + 中文（拼音/双拼/五笔/五笔拼音/电报码/自然码）+ 注音（繁中）+ 日本語 + 한국어，即 5 种语言、10 个输入法（Add 弹窗实机核对确认）；
+  - 相对产品语言缺失：Français(fr)、Deutsch(de)、Español(es)、Português(pt)。
+- 验证状态：已用 /home/newlink/kboard-etoe 的 assemble-release-local.sh --max-workers=1 完成正式签名 release 构建（BUILD SUCCESSFUL in 6m20s）。产物 fcitx5-android/build/kboard.apk，SHA-256 cf67f98348d2db13d80609c8c485679b87ffe74ee8de6e0bf859181ab7116c3b，包名 com.newlink.etoe.eboard，versionCode 302 / versionName 1.4.13；apksigner v1/v2 验签通过，证书 SHA-256 c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8；libandroidkeyboard.so 内已含 keyboard-us/fr/de/es/pt 五项。已复制到 bin/com.newlink.etoe.eboard-1.4.13-302-arm64-v8a-release-multilang.apk。
+- 剩余风险：新增语言沿用现固定 QWERTY 视觉布局，未实现 AZERTY/QWERTZ 等本地布局；西/葡重音依赖现有长按 popup。尚未做设备覆盖安装、Add 弹窗、切换、输入与 logcat 实机验证；完成后再关闭本项。
+- 剩余风险：新增语言沿用现固定 QWERTY 视觉布局，未实现 AZERTY/QWERTZ 等本地布局；西/葡重音依赖现有长按 popup。后续需在稳定 WSL 或本机重跑 ``:app:assembleRelease``，安装后按 AGENTS 完成 Add 弹窗、切换、输入、logcat 验证后再关闭本项。
+
 ## 2026-10-13 - 更新升级链路修复（确认安装 + PackageInstaller 会话 + 静默兜底）与 1.4.13/302 版本记录
 
 - 版本恢复：`fcitx5-android/build-logic/convention/src/main/kotlin/Versions.kt` `baseVersionCode` 28→30、`baseVersionName` 1.4.11→1.4.13；`fcitx5-android/gradle.properties` `buildVersionName` 1.4.11→1.4.13（arm64 versionCode 302）。当前仓库 HEAD 即 1.4.13/302。
