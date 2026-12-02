@@ -69,9 +69,9 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
         redoButton.visibility = standardControls
         cursorMoveButton.visibility = standardControls
         clipboardButton.visibility = standardControls
-        floatingKeyboardButton.visibility = View.VISIBLE
-        desktopKeyboardButton.visibility = standardControls
-        minimalKeyboardButton.visibility = standardControls
+        floatingKeyboardButton.visibility = View.GONE
+        desktopKeyboardButton.visibility = View.GONE
+        minimalKeyboardButton.visibility = View.VISIBLE
     }
 
     val moreButton = toolButton(R.drawable.ic_baseline_more_horiz_24).apply {

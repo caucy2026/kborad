@@ -1,5 +1,15 @@
 # fcitx5-android 移植到 V900 平板计划
 
+## 近期构建补充：2026-12-02（221 服务器）
+
+- 用户明确指定 221 构建；验证目录 `/home/richard/kboard-build-156-20261202`，源码 `work/source`、SDK `work/android-sdk`、Gradle `work/tools/gradle-9.4.1`、缓存 `work/gradle-cache`。宿主 Ubuntu18.04 的 glibc2.27 不满足所用 JDK，复制已有 Ubuntu22 rootfs 到独立目录，以 `sudo -n unshare --mount --propagation private bash .../run-isolated.sh build` 在私有挂载空间构建，不替换宿主工具链。远端无签名私钥；下载 unsigned APK 后 Windows 本机平台签名。
+- 首次网络准备：Gradle wrapper 超时，复用本机已验证的9.4.1发行目录；prebuilt历史提交拉取慢，使用本机 Git 对象生成 bundle，fetch 到具名 ref，再检出仓库锁定提交，不能只留下 FETCH_HEAD。不要复制 Windows 的脏原生源文件。
+- 设置 `KEMI_SUBMODULES_READY=1` 前需验证主 APK 所用5个库及 yoga/kenlm递归提交。预热阶段也应设置此变量，避免自动初始化不打包的语言插件。主程序仍执行标准 `setup-local-native-deps.sh` 及仓库已有 native 补丁。
+- AboutLibraries 的 SPDX 下载曾无限等待，线程栈在 `LicenseUtil.loadSpdxLicense`。仅构建 JVM 增加 `-Dsun.net.client.defaultConnectTimeout=15000 -Dsun.net.client.defaultReadTimeout=15000` 后重试成功，不改应用网络逻辑。带单测/完整lint/Release的首次重试构建14m16s，116测试通过、0 lint错误/161警告。
+- 221宿主旧Git不识别本次检出的 `worktreeconfig` 扩展，审计和后续源码操作应使用隔离rootfs中的Git，不应删除仓库扩展绕过。独立语言插件未完整就绪，不作为全插件环境交付。
+- Windows `apksigner` 对相同 `file:` 口令源重复读取会消耗第二行；同口令库/私钥只指定一次 `--ks-pass file:<私密文件>`，让工具使用同一口令解锁私钥，不打印或归档口令。1.4.12当前arm64码为293，应读取实际输出，不能套用旧版ABI尾数2。
+- 本轮脚本、构建及156基础验收证据在 `diagnostics/build-221-156-20261202/`；切屏未实际迁移至D2，不能作为正式发布通过记录。
+
 ## 近期构建补充：2026-10-09
 
 - 物理键盘修复测试包的独立 WSL 目录为 `/root/kboard-hardware-key-test-20261009`；基线 main `41cbe8d4a` 加未提交修复，不是干净的正式发布提交。复用 `/opt/android-sdk` 和 JDK 17，签名口令由已有私密文件注入环境，不能输出或归档口令。

@@ -73,26 +73,17 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     private val keyboards: HashMap<String, BaseKeyboard> by lazy {
         hashMapOf(
-            TextKeyboard.Name to TextKeyboard(context, theme),
             TextKeyboard.FloatingName to TextKeyboard(
                 context,
                 theme,
                 TextKeyboard.FloatingLayout,
                 alwaysShowLanguageKey = true
             ),
-            // The desktop layout is part of the same keyboard surface. Reusing the active
-            // theme keeps candidates, toolbar and keys in one coherent palette.
-            DesktopKeyboard.Name to DesktopKeyboard(context, theme),
             MinimalKeyboard.Name to MinimalKeyboard(
                 context,
                 theme,
                 onClipboard = { text -> service.commitTextFrom(inputView.overlayRequestId, text) },
-                onReturnToPrevious = {
-                    floatingMode = false
-                    AppPrefs.getInstance().keyboard.floatingKeyboard.setValue(false)
-                    rememberPresentationMode(KeyboardPresentationMode.Normal)
-                    switchLayout(TextKeyboard.Name, remember = false)
-                },
+                onReturnToPrevious = { selectFloatingKeyboard() },
                 onHide = service::requestHideSelfAfterTouch,
                 onDrag = inputView::onMinimalKeyboardDrag
             ),
@@ -104,7 +95,6 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private var presentationMode = KeyboardPresentationMode.decode(
         AppPrefs.getInstance().internal.lastKeyboardPresentationMode.getValue()
     )
-    private var floatingMode = presentationMode == KeyboardPresentationMode.Floating
     private var lastSymbolType: String by AppPrefs.getInstance().internal.lastSymbolLayout
 
     private val currentKeyboard: BaseKeyboard? get() = keyboards[currentKeyboardName]
@@ -155,7 +145,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     fun switchLayout(to: String, remember: Boolean = true) {
         val target = when (val requested = to.ifEmpty { lastSymbolType }) {
-            TextKeyboard.Name if (floatingMode) -> TextKeyboard.FloatingName
+            TextKeyboard.Name, DesktopKeyboard.Name -> TextKeyboard.FloatingName
             else -> requested
         }
         val generation = taskGate.captureGeneration()
@@ -195,30 +185,20 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
         val targetLayout = when (presentationMode) {
-            KeyboardPresentationMode.Desktop -> DesktopKeyboard.Name
             KeyboardPresentationMode.Minimal -> MinimalKeyboard.Name
             else -> {
             when (info.inputType and InputType.TYPE_MASK_CLASS) {
                 InputType.TYPE_CLASS_NUMBER -> NumberKeyboard.Name
                 InputType.TYPE_CLASS_PHONE -> NumberKeyboard.Name
-                else -> if (floatingMode) TextKeyboard.FloatingName else TextKeyboard.Name
+                else -> TextKeyboard.FloatingName
             }
             }
         }
         switchLayout(targetLayout, remember = false)
     }
 
-    fun setFloatingMode(enabled: Boolean) {
-        if (floatingMode == enabled) return
-        floatingMode = enabled
-        if (currentKeyboardName == TextKeyboard.Name || currentKeyboardName == TextKeyboard.FloatingName) {
-            switchLayout(if (enabled) TextKeyboard.FloatingName else TextKeyboard.Name, remember = false)
-        }
-    }
-
     fun showDesktopKeyboard() {
-        rememberPresentationMode(KeyboardPresentationMode.Desktop)
-        switchLayout(DesktopKeyboard.Name, remember = false)
+        selectFloatingKeyboard()
     }
 
     fun showMinimalKeyboard() {
@@ -232,76 +212,36 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     private fun restorePreviousKeyboard() {
-        val restored = KeyboardPresentationMode.decodePrevious(
-            AppPrefs.getInstance().internal.previousKeyboardPresentationMode.getValue()
-        )
-        floatingMode = restored == KeyboardPresentationMode.Floating
-        when (restored) {
-            KeyboardPresentationMode.Floating ->
-                AppPrefs.getInstance().keyboard.floatingKeyboard.setValue(true)
-            KeyboardPresentationMode.Normal ->
-                AppPrefs.getInstance().keyboard.floatingKeyboard.setValue(false)
-            KeyboardPresentationMode.Minimal,
-            KeyboardPresentationMode.Desktop -> Unit
-        }
-        rememberPresentationMode(restored)
-        val previousLayout = AppPrefs.getInstance().internal.previousKeyboardLayoutName.getValue()
-        val targetLayout = when (restored) {
-            KeyboardPresentationMode.Normal ->
-                if (previousLayout == NumberKeyboard.Name) NumberKeyboard.Name else TextKeyboard.Name
-            else -> restored.layoutName
-        }
-        switchLayout(targetLayout, remember = false)
+        selectFloatingKeyboard()
     }
 
     internal fun overlayLayoutName(): String = currentKeyboardName
 
     internal fun restoreOverlayLayout(name: String?) {
         val restored = when (name) {
-            DesktopKeyboard.Name -> KeyboardPresentationMode.Desktop
             MinimalKeyboard.Name -> KeyboardPresentationMode.Minimal
-            TextKeyboard.FloatingName -> KeyboardPresentationMode.Floating
-            TextKeyboard.Name -> KeyboardPresentationMode.Normal
+            TextKeyboard.FloatingName, TextKeyboard.Name, DesktopKeyboard.Name ->
+                KeyboardPresentationMode.Floating
             else -> KeyboardPresentationMode.decode(
                 AppPrefs.getInstance().internal.lastKeyboardPresentationMode.getValue()
             )
         }
-        presentationMode = restored
-        floatingMode = restored == KeyboardPresentationMode.Floating
-        when (restored) {
-            KeyboardPresentationMode.Floating ->
-                AppPrefs.getInstance().keyboard.floatingKeyboard.setValue(true)
-            KeyboardPresentationMode.Normal ->
-                AppPrefs.getInstance().keyboard.floatingKeyboard.setValue(false)
-            KeyboardPresentationMode.Minimal,
-            KeyboardPresentationMode.Desktop -> Unit
-        }
+        rememberPresentationMode(restored)
         switchLayout(restored.layoutName, remember = false)
     }
 
     fun toggleDesktopKeyboard() {
-        val target = if (currentKeyboardName == DesktopKeyboard.Name) {
-            AppPrefs.getInstance().keyboard.floatingKeyboard.setValue(false)
-            rememberPresentationMode(KeyboardPresentationMode.Normal)
-            TextKeyboard.Name
-        } else {
-            rememberPresentationMode(KeyboardPresentationMode.Desktop)
-            DesktopKeyboard.Name
-        }
-        switchLayout(target, remember = false)
+        selectFloatingKeyboard()
     }
 
-    fun selectFloatingKeyboard(enabled: Boolean) {
-        val mode = if (enabled) KeyboardPresentationMode.Floating else KeyboardPresentationMode.Normal
-        AppPrefs.getInstance().keyboard.floatingKeyboard.setValue(enabled)
-        rememberPresentationMode(mode)
-        floatingMode = enabled
-        switchLayout(mode.layoutName, remember = false)
+    fun selectFloatingKeyboard() {
+        rememberPresentationMode(KeyboardPresentationMode.Floating)
+        switchLayout(TextKeyboard.FloatingName, remember = false)
     }
 
     private fun rememberPresentationMode(mode: KeyboardPresentationMode) {
-        presentationMode = mode
-        AppPrefs.getInstance().internal.lastKeyboardPresentationMode.setValue(mode.persistedValue)
+        presentationMode = KeyboardPresentationMode.decode(mode.persistedValue)
+        KeyboardPresentationStore.remember(context, presentationMode)
     }
 
     fun desktopFirstRowTopOnScreen(): Int? =

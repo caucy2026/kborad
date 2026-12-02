@@ -8,9 +8,12 @@ enum class KeyboardPresentationMode(val persistedValue: String, val layoutName: 
 
     companion object {
         fun decode(value: String?): KeyboardPresentationMode =
-            entries.firstOrNull { it.persistedValue == value } ?: Normal
+            if (value == Minimal.persistedValue) Minimal else Floating
 
         fun decodePrevious(value: String?): KeyboardPresentationMode =
-            decode(value).takeUnless { it == Minimal } ?: Normal
+            decode(value).takeUnless { it == Minimal } ?: Floating
+
+        fun startupMode(value: String?, savedBootCount: Int, currentBootCount: Int): KeyboardPresentationMode =
+            if (currentBootCount >= 0 && currentBootCount != savedBootCount) Floating else decode(value)
     }
 }

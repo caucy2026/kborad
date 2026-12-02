@@ -12,6 +12,7 @@ import android.view.MotionEvent
 import android.view.View
 import android.widget.LinearLayout
 import android.widget.TextView
+import androidx.core.view.allViews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -61,6 +62,42 @@ class MinimalKeyboard private constructor(
     val voiceButton: ToolButton
         get() = controls.voiceButton
 
+    private val dragSession = MinimalKeyboardDragSession()
+
+    override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Blank content shares one original DOWN decision; the outer footer uses the same
+        // ownership rule in MinimalDragContainer, without a separate handle touch listener.
+        val ownsDrag = dragSession.ownsEvent(event.actionMasked) {
+            isBlankDragOrigin(event.x, event.y) && controls.onDrag(this, event)
+        }
+        if (ownsDrag) {
+            if (event.actionMasked != MotionEvent.ACTION_DOWN) controls.onDrag(this, event)
+            return true
+        }
+        return super.dispatchTouchEvent(event)
+    }
+
+    private fun isBlankDragOrigin(x: Float, y: Float): Boolean {
+        val origin = IntArray(2).also(::getLocationOnScreen)
+        fun area(view: View, horizontalInset: Int = 0, verticalInset: Int = 0): MinimalKeyboardTouchPolicy.Area {
+            val location = IntArray(2).also(view::getLocationOnScreen)
+            val left = (location[0] - origin[0]).toFloat()
+            val top = (location[1] - origin[1]).toFloat()
+            return MinimalKeyboardTouchPolicy.Area(
+                left + horizontalInset, top + verticalInset,
+                left + view.width - horizontalInset, top + view.height - verticalInset
+            )
+        }
+        // The first two KeyViews also draw the keycaps underneath the return/voice buttons.
+        // Protect all five visible keycaps, while allowing their outer margins to drag.
+        val protectedAreas = allViews.filterIsInstance<KeyView>().filter { it.isShown }
+            .map { area(it, it.hMargin, it.vMargin) }.toMutableList()
+        listOf(controls.hideButton, controls.statusText)
+            .filter { it.isShown }
+            .forEach { protectedAreas.add(area(it)) }
+        return MinimalKeyboardTouchPolicy.canStartDrag(x, y, width.toFloat(), height.toFloat(), protectedAreas)
+    }
+
     init {
         controls.statusText.setOnClickListener {
             if (voiceTranscript.isNullOrBlank()) displayedEntry?.let {
@@ -106,6 +143,7 @@ class MinimalKeyboard private constructor(
     }
 
     override fun onDetach() {
+        dragSession.reset()
         if (!attached) return
         attached = false
         ClipboardManager.removeOnUpdateListener(clipboardListener)
@@ -155,7 +193,9 @@ class MinimalKeyboard private constructor(
         val statusText: TextView,
         val voiceButton: ToolButton,
         val backButton: ToolButton,
-        val onClipboard: (String) -> Unit
+        val hideButton: ToolButton,
+        val onClipboard: (String) -> Unit,
+        val onDrag: (View, MotionEvent) -> Boolean
     )
 
     companion object {
@@ -224,15 +264,6 @@ class MinimalKeyboard private constructor(
                 useFullSizeIcon()
                 contentDescription = context.getString(R.string.start_voice_input)
             }
-            val drag = ToolButton(
-                context,
-                R.drawable.ic_baseline_drag_handle_24,
-                theme
-            ).apply {
-                useFullSizeIcon()
-                contentDescription = context.getString(R.string.minimal_keyboard_move)
-                setOnTouchListener(onDrag)
-            }
             val hide = ToolButton(context, R.drawable.ic_keyboard_arrow_down_24, theme).apply {
                 useFullSizeIcon()
                 contentDescription = context.getString(R.string.hide_keyboard)
@@ -240,8 +271,7 @@ class MinimalKeyboard private constructor(
             }
             root.addView(status, LinearLayout.LayoutParams(0, context.dp(48), 1f))
             root.addView(hide, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
-            root.addView(drag, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
-            return Controls(root, status, voice, back, onClipboard)
+            return Controls(root, status, voice, back, hide, onClipboard, onDrag)
         }
     }
 }

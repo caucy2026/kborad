@@ -17,6 +17,7 @@ import android.util.Log
 import android.view.MotionEvent
 import android.view.Surface
 import android.view.View
+import android.view.ViewConfiguration
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
@@ -48,6 +49,8 @@ import org.fcitx.fcitx5.android.input.keyboard.CommonKeyActionListener
 import org.fcitx.fcitx5.android.input.keyboard.DesktopKeyboard
 import org.fcitx.fcitx5.android.input.keyboard.DesktopKeyboardModeState
 import org.fcitx.fcitx5.android.input.keyboard.KeyboardWindow
+import org.fcitx.fcitx5.android.input.keyboard.KeyboardPresentationStore
+import org.fcitx.fcitx5.android.input.keyboard.MinimalKeyboardTouchPolicy
 import org.fcitx.fcitx5.android.input.overlay.KBoardOverlaySession
 import org.fcitx.fcitx5.android.input.overlay.PhysicalOverlayHomeGesturePolicy
 import org.fcitx.fcitx5.android.input.picker.emojiPicker
@@ -68,7 +71,6 @@ import splitties.views.dsl.constraintlayout.below
 import splitties.views.dsl.constraintlayout.bottomOfParent
 import splitties.views.dsl.constraintlayout.centerHorizontally
 import splitties.views.dsl.constraintlayout.centerVertically
-import splitties.views.dsl.constraintlayout.constraintLayout
 import splitties.views.dsl.constraintlayout.endOfParent
 import splitties.views.dsl.constraintlayout.endToStartOf
 import splitties.views.dsl.constraintlayout.lParams
@@ -91,6 +93,11 @@ class InputView(
     viewContext: Context = service,
     internal val overlayRequestId: Long? = null
 ) : BaseInputView(service, fcitx, theme, viewContext) {
+
+    // Restore before constructing KeyboardWindow or sizing the first drawable frame.
+    init {
+        KeyboardPresentationStore.initialize(context)
+    }
 
     private var disposed = false
     private var bottomGestureProbeActive = false
@@ -242,11 +249,15 @@ class InputView(
             setColor(Color.WHITE)
         }
     }
-    private val floatingWindowHandle = view(::View) {
-        background = service.getDrawable(R.drawable.bkg_floating_keyboard_handle)
+    private val floatingDragStrip = view(::View) {
+        isClickable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    private val floatingWindowHandle = imageView {
+        setImageResource(R.drawable.ic_move_four_way_20)
+        scaleType = ImageView.ScaleType.CENTER
         contentDescription = service.getString(R.string.move_floating_keyboard)
-        isClickable = true
-        setOnTouchListener(::onFloatingWindowHandleTouch)
+        isClickable = false
     }
     private val floatingResizeButton = ToolButton(service, R.drawable.ic_resize_24, theme).apply {
         contentDescription = service.getString(R.string.resize_floating_keyboard)
@@ -369,8 +380,7 @@ class InputView(
         }
     }
 
-    private var floatingHandleDownX = 0f
-    private var floatingHandleDownY = 0f
+    private val floatingDrag = FloatingDragGesture(ViewConfiguration.get(context).scaledTouchSlop.toFloat())
     private var floatingStartX = 0f
     private var floatingStartY = 0f
     private var floatingResizeStartWidth = 0
@@ -380,6 +390,9 @@ class InputView(
     private var isFloatingResizeMode = false
     private var minimalSavedX = 0f
     private var minimalSavedY = 0f
+    private val minimalDrag = FloatingDragGesture(ViewConfiguration.get(context).scaledTouchSlop.toFloat())
+    private var minimalStartX = 0f
+    private var minimalStartY = 0f
 
     val floatingResizeTouchInset: Int
         get() = if (isFloatingResizeMode) dp(FLOATING_RESIZE_CORNER_OFFSET_DP) else 0
@@ -548,7 +561,15 @@ class InputView(
 
         customBackground.imageDrawable = theme.backgroundDrawable(keyBorder)
 
-        keyboardView = constraintLayout {
+        keyboardView = view(::MinimalDragContainer) {
+            isDragOrigin = { event ->
+                if (minimalKeyboardMode) isMinimalPaddingDragOrigin(this, event)
+                else isFloatingFooterDragOrigin(event)
+            }
+            onDrag = { view, event ->
+                if (minimalKeyboardMode) onMinimalKeyboardDrag(view, event)
+                else onFloatingWindowHandleTouch(view, event)
+            }
             // allow MotionEvent to be delivered to keyboard while pressing on padding views.
             // although it should be default for apps targeting Honeycomb (3.0, API 11) and higher,
             // but it's not the case on some devices ... just set it here
@@ -556,6 +577,10 @@ class InputView(
             outlineProvider = floatingKeyboardOutline
             add(customBackground, lParams {
                 centerVertically()
+                centerHorizontally()
+            })
+            add(floatingDragStrip, lParams(matchParent, dp(FLOATING_HANDLE_HEIGHT_DP)) {
+                bottomOfParent()
                 centerHorizontally()
             })
             add(floatingWindowHandle, lParams(dp(FLOATING_HANDLE_SIZE_DP), dp(FLOATING_HANDLE_HEIGHT_DP)) {
@@ -724,9 +749,8 @@ class InputView(
     }
 
     fun toggleFloatingKeyboard(): Boolean {
-        val isFloating = if (desktopKeyboardMode) true else !floatingKeyboard.getValue()
-        keyboardWindow.selectFloatingKeyboard(isFloating)
-        return isFloating
+        keyboardWindow.selectFloatingKeyboard()
+        return true
     }
 
     fun showDesktopKeyboardForPhysicalOverlay(layoutName: String? = null) {
@@ -805,6 +829,7 @@ class InputView(
             // alongside the desktop operation bar.
             floatingHideKeyboardButton.visibility = GONE
             floatingWindowHandle.visibility = GONE
+            floatingDragStrip.visibility = GONE
             floatingResizeButton.visibility = GONE
         } else {
             kawaiiBar.view.translationY = 0f
@@ -861,6 +886,11 @@ class InputView(
             return
         }
         val changed = minimalKeyboardMode != enabled
+        if (changed) {
+            minimalDrag.end()
+            floatingDrag.end()
+            (keyboardView as? MinimalDragContainer)?.resetDrag()
+        }
         minimalKeyboardMode = enabled
         keyboardView.alpha = if (enabled) 0.85f else 1f
         kawaiiBar.setMinimalKeyboardMode(
@@ -869,7 +899,8 @@ class InputView(
         )
         if (enabled) {
             kawaiiBar.view.visibility = GONE
-            floatingWindowHandle.visibility = GONE
+            updateMinimalFooter()
+            floatingDragStrip.visibility = GONE
             floatingResizeButton.visibility = GONE
             floatingHideKeyboardButton.visibility = GONE
             floatingResizeCorners.forEach { it.visibility = GONE }
@@ -877,9 +908,6 @@ class InputView(
             keyboardView.elevation = dp(FLOATING_KEYBOARD_ELEVATION_DP).toFloat()
             keyboardView.updateLayoutParams<LayoutParams> {
                 width = minimalKeyboardWidthPx
-                height = dp(MINIMAL_KEYBOARD_HEIGHT_DP) +
-                    if (overlayRequestId != null) context.navbarFrameHeight()
-                    else lastNavigationBottomInset.coerceAtLeast(0)
             }
             updateKeyboardSize()
             keyboardView.post {
@@ -929,33 +957,130 @@ class InputView(
         )
     }
 
+    private val minimalFooterLayout: MinimalKeyboardFooterLayout
+        get() = MinimalKeyboardFooterLayout.calculate(
+            dp(MINIMAL_KEYBOARD_HEIGHT_DP), dp(FLOATING_HANDLE_HEIGHT_DP),
+            if (overlayRequestId != null) context.navbarFrameHeight() else lastNavigationBottomInset,
+            overlayRequestId != null
+        )
+
+    private fun updateMinimalFooter() {
+        val footer = minimalFooterLayout
+        keyboardView.updateLayoutParams<LayoutParams> { height = footer.panelHeight }
+        floatingWindowHandle.updateLayoutParams<LayoutParams> { bottomMargin = footer.handleBottomMargin }
+        floatingWindowHandle.contentDescription = context.getString(R.string.minimal_keyboard_move)
+        // Decorative in minimal mode: the parent owns the complete pointer stream. Do not
+        // allow a split secondary-pointer DOWN to re-enter the floating handle listener.
+        floatingWindowHandle.isClickable = false
+        floatingWindowHandle.visibility = VISIBLE
+        floatingWindowHandle.bringToFront()
+    }
+
+    private fun isMinimalPaddingDragOrigin(container: View, event: MotionEvent): Boolean {
+        if (!minimalKeyboardMode) return false
+        val origin = IntArray(2).also(container::getLocationOnScreen)
+        // Content performs its own keycap/blank classification. Outer padding must not steal
+        // a key's DOWN, nor acquire a second pointer after a content-owned DOWN.
+        val protectedAreas = listOf(windowManager.view, overlayHideKeyboardButton, overlayInputMethodButton)
+            .filter { it.isShown }
+            .map { child ->
+                val position = IntArray(2).also(child::getLocationOnScreen)
+                val left = (position[0] - origin[0]).toFloat()
+                val top = (position[1] - origin[1]).toFloat()
+                MinimalKeyboardTouchPolicy.Area(left, top, left + child.width, top + child.height)
+            }.toMutableList()
+        val navigationTop = if (overlayRequestId != null) {
+            container.height - context.navbarFrameHeight()
+        } else {
+            val rootOrigin = IntArray(2).also(::getLocationOnScreen)
+            rootOrigin[1] + height - lastNavigationBottomInset.coerceAtLeast(0) - origin[1]
+        }
+        protectedAreas.add(MinimalKeyboardTouchPolicy.Area(
+            0f, navigationTop.toFloat(), container.width.toFloat(), container.height.toFloat()
+        ))
+        return MinimalKeyboardTouchPolicy.canStartDrag(
+            event.x, event.y, container.width.toFloat(), container.height.toFloat(), protectedAreas
+        )
+    }
+
+    private fun isFloatingFooterDragOrigin(event: MotionEvent): Boolean {
+        if (minimalKeyboardMode || desktopKeyboardMode || !floatingKeyboard.getValue()) return false
+        fun contains(view: View): Boolean {
+            if (!view.isShown) return false
+            val origin = IntArray(2).also(view::getLocationOnScreen)
+            return event.rawX >= origin[0] && event.rawX < origin[0] + view.width &&
+                event.rawY >= origin[1] && event.rawY < origin[1] + view.height
+        }
+        // This runs only on the whole stream's DOWN. A key-owned first finger cannot lend
+        // ownership to a split child DOWN when a second finger lands on the footer.
+        val controls = listOf(
+            floatingResizeButton,
+            overlayHideKeyboardButton, overlayInputMethodButton
+        )
+        // Outer siblings are routed by InputView's z-order. An occluded sibling must not
+        // create a dead zone in the visible, elevated keyboard footer.
+        return contains(floatingDragStrip) && controls.none(::contains)
+    }
+
     fun onMinimalKeyboardDrag(view: View, event: MotionEvent): Boolean {
         if (!minimalKeyboardMode) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                floatingHandleDownX = event.rawX
-                floatingHandleDownY = event.rawY
-                floatingStartX = keyboardView.translationX
-                floatingStartY = keyboardView.translationY
+                minimalDrag.begin(event.rawX, event.rawY, event.getPointerId(0))
+                minimalStartX = keyboardView.translationX
+                minimalStartY = keyboardView.translationY
                 view.parent.requestDisallowInterceptTouchEvent(true)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                updateMinimalKeyboardPosition(
-                    floatingStartX + event.rawX - floatingHandleDownX,
-                    floatingStartY + event.rawY - floatingHandleDownY
-                )
+                minimalDrag.move(event.rawX, event.rawY, event.getPointerId(0))?.let { (dx, dy) ->
+                    updateMinimalKeyboardPosition(minimalStartX + dx, minimalStartY + dy)
+                }
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> return true
+            MotionEvent.ACTION_POINTER_UP -> {
+                val index = event.actionIndex
+                // Android 13+ palm rejection can cancel one pointer without ACTION_CANCEL.
+                if (event.flags and MotionEvent.FLAG_CANCELED != 0) {
+                    val wasDragging = minimalDrag.dragging
+                    if (minimalDrag.endPointer(event.getPointerId(index))) {
+                        if (wasDragging) rememberMinimalDragPosition()
+                        view.parent.requestDisallowInterceptTouchEvent(false)
+                    }
+                    return true
+                }
+                minimalDrag.finish(
+                    event.rawX + event.getX(index) - event.x,
+                    event.rawY + event.getY(index) - event.y,
+                    event.getPointerId(index)
+                )?.let { (dx, dy) ->
+                    updateMinimalKeyboardPosition(minimalStartX + dx, minimalStartY + dy)
+                    rememberMinimalDragPosition()
+                    view.parent.requestDisallowInterceptTouchEvent(false)
+                }
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 view.parent.requestDisallowInterceptTouchEvent(false)
-                minimalSavedX = keyboardView.translationX
-                minimalSavedY = keyboardView.translationY
-                saveMinimalKeyboardPosition()
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    val finalDelta = minimalDrag.finish(event.rawX, event.rawY, event.getPointerId(0))
+                    if (finalDelta != null) {
+                        updateMinimalKeyboardPosition(minimalStartX + finalDelta.first, minimalStartY + finalDelta.second)
+                        rememberMinimalDragPosition()
+                    } else view.performClick()
+                } else if (minimalDrag.dragging) rememberMinimalDragPosition()
+                minimalDrag.end()
                 return true
             }
         }
         return false
+    }
+
+    private fun rememberMinimalDragPosition() {
+        minimalSavedX = keyboardView.translationX
+        minimalSavedY = keyboardView.translationY
+        saveMinimalKeyboardPosition()
     }
 
     private val minimalKeyboardWidthPx: Int
@@ -1023,7 +1148,8 @@ class InputView(
         val maxX = width - centeredLeft - keyboardView.width
         val (minY, maxY) = minimalVerticalTranslationRange()
         keyboardView.translationX = clampToLayoutRange(x, minX, maxX)
-        keyboardView.translationY = clampToLayoutRange(y, minY, maxY)
+        val safeMaxY = minOf(maxY, minimalFooterLayout.safeMaxTranslationY).coerceAtLeast(minY)
+        keyboardView.translationY = clampToLayoutRange(y, minY, safeMaxY)
         preedit.ui.root.translationX = keyboardView.translationX
         preedit.ui.root.translationY = keyboardView.translationY
         // Refresh the IME touchable region after dragging; transparent space stays usable.
@@ -1048,7 +1174,8 @@ class InputView(
 
     private fun updateFloatingKeyboardLayout() {
         if (minimalKeyboardMode) {
-            floatingWindowHandle.visibility = GONE
+            updateMinimalFooter()
+            floatingDragStrip.visibility = GONE
             floatingResizeButton.visibility = GONE
             floatingHideKeyboardButton.visibility = GONE
             floatingResizeCorners.forEach { it.visibility = GONE }
@@ -1073,16 +1200,20 @@ class InputView(
             this.width = width
         }
         floatingWindowHandle.visibility = if (isFloating) VISIBLE else GONE
+        floatingWindowHandle.isClickable = false
+        floatingWindowHandle.contentDescription = context.getString(R.string.move_floating_keyboard)
+        floatingWindowHandle.updateLayoutParams<LayoutParams> { bottomMargin = 0 }
+        floatingDragStrip.visibility = if (isFloating) VISIBLE else GONE
         floatingResizeButton.visibility = if (isFloating) VISIBLE else GONE
         floatingHideKeyboardButton.visibility = if (isFloating) VISIBLE else GONE
         if (isFloating) {
+            floatingDragStrip.bringToFront()
             floatingWindowHandle.bringToFront()
             floatingResizeButton.bringToFront()
             floatingHideKeyboardButton.bringToFront()
             floatingResizeCorners.forEach { it.bringToFront() }
         }
         setFloatingResizeMode(isFloating && isFloatingResizeMode)
-        keyboardWindow.setFloatingMode(isFloating)
         keyboardView.clipToOutline = isFloating
         keyboardView.elevation = if (isFloating) dp(FLOATING_KEYBOARD_ELEVATION_DP).toFloat() else 0f
         updateKeyboardSize()
@@ -1101,30 +1232,53 @@ class InputView(
     }
 
     private fun onFloatingWindowHandleTouch(view: View, event: MotionEvent): Boolean {
-        if (!floatingKeyboard.getValue()) return false
+        if (minimalKeyboardMode || !floatingKeyboard.getValue()) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
-                floatingHandleDownX = event.rawX
-                floatingHandleDownY = event.rawY
+                floatingDrag.begin(event.rawX, event.rawY, event.getPointerId(0))
                 floatingStartX = keyboardView.translationX
                 floatingStartY = keyboardView.translationY
                 view.parent.requestDisallowInterceptTouchEvent(true)
                 return true
             }
             MotionEvent.ACTION_MOVE -> {
-                updateFloatingKeyboardPosition(
-                    floatingStartX + event.rawX - floatingHandleDownX,
-                    floatingStartY + event.rawY - floatingHandleDownY
-                )
+                floatingDrag.move(event.rawX, event.rawY, event.getPointerId(0))?.let { (dx, dy) ->
+                    updateFloatingKeyboardPosition(floatingStartX + dx, floatingStartY + dy)
+                }
+                return true
+            }
+            MotionEvent.ACTION_POINTER_DOWN -> return true
+            MotionEvent.ACTION_POINTER_UP -> {
+                val index = event.actionIndex
+                if (event.flags and MotionEvent.FLAG_CANCELED != 0) {
+                    val wasDragging = floatingDrag.dragging
+                    if (floatingDrag.endPointer(event.getPointerId(index))) {
+                        if (wasDragging) saveFloatingKeyboardPosition()
+                        view.parent.requestDisallowInterceptTouchEvent(false)
+                    }
+                    return true
+                }
+                floatingDrag.finish(
+                    event.rawX + event.getX(index) - event.x,
+                    event.rawY + event.getY(index) - event.y,
+                    event.getPointerId(index)
+                )?.let { (dx, dy) ->
+                    updateFloatingKeyboardPosition(floatingStartX + dx, floatingStartY + dy)
+                    saveFloatingKeyboardPosition()
+                    view.parent.requestDisallowInterceptTouchEvent(false)
+                }
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
                 view.parent.requestDisallowInterceptTouchEvent(false)
-                if (keyboardView.translationY >= -dp(FLOATING_KEYBOARD_DOCK_THRESHOLD_DP)) {
-                    floatingKeyboard.setValue(false)
-                } else {
-                    saveFloatingKeyboardPosition()
-                }
+                if (event.actionMasked == MotionEvent.ACTION_UP) {
+                    val finalDelta = floatingDrag.finish(event.rawX, event.rawY, event.getPointerId(0))
+                    if (finalDelta != null) {
+                        updateFloatingKeyboardPosition(floatingStartX + finalDelta.first, floatingStartY + finalDelta.second)
+                        saveFloatingKeyboardPosition()
+                    } else view.performClick()
+                } else if (floatingDrag.dragging) saveFloatingKeyboardPosition()
+                floatingDrag.end()
                 return true
             }
         }
@@ -1207,8 +1361,7 @@ class InputView(
         val resizeCornerInset = if (isFloatingResizeMode) dp(FLOATING_RESIZE_CORNER_OFFSET_DP).toFloat() else 0f
         val minX = -panelLeft + resizeCornerInset
         val maxX = width - panelLeft - keyboardView.width - resizeCornerInset
-        val minY = -(height - keyboardView.height).toFloat() + resizeCornerInset
-        val maxY = -resizeCornerInset
+        val (minY, maxY) = floatingVerticalTranslationRange(resizeCornerInset.toInt())
         // During a relayout the parent and keyboard can briefly report incompatible sizes.
         // Center that axis for the frame instead of passing an empty range to coerceIn().
         keyboardView.translationX = clampToLayoutRange(x, minX, maxX)
@@ -1236,6 +1389,13 @@ class InputView(
     private fun clampToLayoutRange(value: Float, min: Float, max: Float): Float =
         if (min <= max) value.coerceIn(min, max) else (min + max) / 2f
 
+    private fun floatingVerticalTranslationRange(cornerInset: Int = 0): Pair<Float, Float> =
+        FloatingKeyboardBounds.verticalRange(
+            height, keyboardView.height,
+            if (overlayRequestId != null) context.navbarFrameHeight() else lastNavigationBottomInset,
+            cornerInset
+        )
+
     private fun updateFloatingHideKeyboardButtonPosition() {
         if (!floatingKeyboard.getValue()) return
         floatingHideKeyboardButton.post {
@@ -1253,8 +1413,7 @@ class InputView(
         val panelLeft = (width - keyboardView.width) / 2f
         val minX = -panelLeft
         val maxX = panelLeft
-        val minY = -(height - keyboardView.height).toFloat()
-        val maxY = 0f
+        val (minY, maxY) = floatingVerticalTranslationRange()
         val x = lerp(minX, maxX, floatingKeyboardPositionX.getValue() / FLOATING_POSITION_SCALE.toFloat())
         val y = lerp(minY, maxY, floatingKeyboardPositionY.getValue() / FLOATING_POSITION_SCALE.toFloat())
         updateFloatingKeyboardPosition(x, y)
@@ -1265,8 +1424,7 @@ class InputView(
         val panelLeft = (width - keyboardView.width) / 2f
         val minX = -panelLeft
         val maxX = panelLeft
-        val minY = -(height - keyboardView.height).toFloat()
-        val maxY = 0f
+        val (minY, maxY) = floatingVerticalTranslationRange()
         floatingKeyboardPositionX.setValue(normalize(keyboardView.translationX, minX, maxX))
         floatingKeyboardPositionY.setValue(normalize(keyboardView.translationY, minY, maxY))
     }
@@ -1316,7 +1474,7 @@ class InputView(
                 topToBottom = unset
                 topOfParent()
                 bottomToTop = unset
-                above(bottomPaddingSpace)
+                above(floatingWindowHandle)
             } else if (floatingKeyboard.getValue()) {
                 topToTop = unset
                 below(kawaiiBar.view)
@@ -1401,16 +1559,17 @@ class InputView(
             lastInsetsDisplayId = displayId
             lastNavigationBottomInset = appliedBottomInset
             lastStatusBarTopInset = statusTopInset
-            if (minimalKeyboardMode && overlayRequestId == null) {
-                keyboardView.updateLayoutParams<LayoutParams> {
-                    height = dp(MINIMAL_KEYBOARD_HEIGHT_DP) + appliedBottomInset
-                }
-            }
+            if (minimalKeyboardMode) updateMinimalFooter()
             if (minimalKeyboardMode) keyboardView.post {
                 if (minimalKeyboardMode) {
                     updateMinimalKeyboardPosition(
                         keyboardView.translationX, keyboardView.translationY
                     )
+                }
+            }
+            if (!minimalKeyboardMode && !desktopKeyboardMode && floatingKeyboard.getValue()) keyboardView.post {
+                if (!minimalKeyboardMode && !desktopKeyboardMode && floatingKeyboard.getValue()) {
+                    updateFloatingKeyboardPosition(keyboardView.translationX, keyboardView.translationY)
                 }
             }
             if (desktopKeyboardMode) {
@@ -1503,6 +1662,9 @@ class InputView(
     }
 
     fun onImeWindowHidden() {
+        minimalDrag.end()
+        floatingDrag.end()
+        (keyboardView as? MinimalDragContainer)?.resetDrag()
         imeWindowVisible = false
         keyboardWindow.onImeWindowHidden()
     }
@@ -1582,7 +1744,6 @@ class InputView(
         const val FLOATING_RESIZE_CORNER_SIZE_DP = 48
         const val FLOATING_RESIZE_CORNER_PADDING_DP = 8
         const val FLOATING_RESIZE_CORNER_OFFSET_DP = 24
-        const val FLOATING_KEYBOARD_DOCK_THRESHOLD_DP = 28
         const val MINIMAL_KEYBOARD_WIDTH_PERCENT = 40
         const val MINIMAL_KEYBOARD_MIN_WIDTH_DP = 320
         const val MINIMAL_KEYBOARD_MAX_WIDTH_DP = 320

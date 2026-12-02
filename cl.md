@@ -1,5 +1,48 @@
 # KBoard 输入法项目变更日志（cl）
 
+## 2026-12-03 - 双键盘拖动压力缺陷修复与100轮实机验收
+
+- 修复悬浮第二指误接管拖动：两模式统一由父容器在原始DOWN决定归属，移除图标/条带独立监听；功能按键仍优先。悬浮底部移动、保存及恢复统一到导航安全范围，避免四向图标进入系统导航区域后拖不回来。
+- 修复松手终点丢失：`FloatingDragGesture.finish`应用UP的最终位移；CANCEL保留最后有效MOVE，Android13+被取消的活动指针不应用无效终点。原17轮测试单轮通过但全程累计超4px，因此整体记FAIL；两模式真实DOWN=0/MOVE=50/UP=100探针证实旧实现仅移动50px，修复后重新从零执行，不累计旧轮次。
+- 主要修复文件为`InputView.kt`、`FloatingDragGesture.kt`、新`FloatingKeyboardBounds.kt`及回归测试。221隔离构建147项JVM测试通过，完整lint 0错误/160警告；平台签名1.4.12/293诊断包SHA-256为`08057738dc57a53a267771db9ec092f9b471e34132a9ac103055f4608a5932a2`，156安装回读一致。版本未递增，不是可直接上架的正式候选。
+- 156最终100轮与独立审计PASS：200次模式切换、400次图标/空白拖动、400次轻点/2px抖动、100次隐藏重开；两模式原点无累计漂移，PID19438不变，异常日志为空。空闲CPU2.82%，PSS中位数增量1.56MiB/1.64%，符合门限。两模式UP/CANCEL/双指/贴底拖回共8项、4个补充空白拖动位置、中文输入/极简退格20轮通过；两模式侧边返回基础2组通过，先隐藏键盘、再退出便签返回前一界面。最终留在空搜索框的悬浮模式，测试探针核实后清理，KBoard数据保留。
+- 新增可复现ADB压力、边界、按键与独立审计脚本和受控图像fixture；24项相关Python离线测试通过。UI XML使用唯一文件、未知候选状态停止，正例/故意缺失动作或文字的负例/恢复对照用于证明测试有效。原始证据在仓库外Windows TEMP，摘要见`docs/testing/2026-12-03-dual-keyboard-stress.md`。
+- 不清数据、不卸载KBoard、不刷机、不自动开麦。正式发布仍BLOCK：待递增正式候选及完整适用门禁、语音/真实双屏/新系统首次麦克风权限报告和两轮商城升级。此前156切屏目标D2但IME仍D0的现象不在本次同屏压力中算作已修复；未执行商城写操作。
+
+## 2026-12-02 - 极简拖动箭头移到底部居中，156覆盖验证
+
+- 按用户要求移除极简顶部四向箭头，复用与悬浮小键盘相同的20dp四向图标和底部居中位置。普通156复用既有48dp底部留白，实测面板仍640×320px、按键区640×224px；顶部/按键间隙与底部空白仍可拖动，功能键不变。
+- 本轮修改 `MinimalKeyboard.kt` / `InputView.kt`，新增 `MinimalKeyboardFooterLayout.kt` 与4项JUnit测试。极简图标只作视觉提示，父容器统一处理原始DOWN归属；浮动图标监听在极简模式直接返回，不重新引入多指拆分事件误拖。新增导航安全边界，防底部箭头落入系统导航触摸区域；overlay单独在其导航栏上方预留footer。
+- 221隔离环境最终构建2m49s，140项JVM测试通过，完整lint 0错误/161警告。平台证书、系统UID与1.4.12/293不变；APK `diagnostics/minimal-footer-156-20261202/KBoard-1.4.12-293-minimal-footer-test.apk`，SHA-256 `a9b26b67d3c748d8dc10e87bfa1f4d0d4ab7821759532febee09aecf7179ebde`，v1/v2/v3验签和156安装回读一致。
+- 7项带坐标断言的基础拖动检查通过：底部图标、底部空白、轻点不移动、系统导航上沿夹限、贴底拖回、顶部空白及恢复位置。悬浮拖动/两模式往返、中文“你好”上屏、极简退格“你好→你→空”、隐藏重开和右侧返回退出便签通过；PID17336保持，本轮异常及ANR筛查无匹配。
+- 未清数据/开麦/重启/提交/发布；压力测试按用户要求暂缓，真实双指、语音、跨屏及远程overlay待验，不能视为完整发布验收。ADB注入文字曾触发既有物理键盘候选模式，已清理并改为屏幕按键验证，不把当时空点计为通过。最终设备留在空便签搜索框的极简界面；详细证据见该诊断目录 `RESULT.md`。
+
+## 2026-12-02 - 极简小键盘四向图标与空白拖动，156基本验证
+
+- 极简拖动图标复用20dp四向箭头，不增大布局；顶部空白、键帽间隙/边沿及外层底部留白均支持拖动。按键/剪贴板内容优先，只在原始DOWN时确定归属，轻触不移动；复用touch slop与指针保护，不改语音处理。
+- 修改 `MinimalKeyboard.kt` / `InputView.kt`，新增 `MinimalKeyboardTouchPolicy.kt`、`MinimalKeyboardDragSession.kt`、`MinimalDragContainer.kt` 和两份JUnit测试。初轮审查发现独立图标监听可被第二指拆分DOWN启动，已统一父级归属；真机发现底部96px外层预留遗漏，已接入同样路由且保护系统/overlay导航。
+- 221最终构建2m37s，136项JVM测试通过，完整lint 0错误/161警告；原系统UID、平台证书和版本1.4.12/293不变。最终APK为 `diagnostics/minimal-drag-156-20261202/KBoard-1.4.12-293-minimal-drag-test-v3.apk`，SHA-256 `211222acad3736def88eb4f9983bab03b40a95af702700f10e5bacb69fe44687`；v1/v2/v3验签、156覆盖安装及回读哈希一致。
+- 真机底部拖动断言由0px失败变为118px通过（期望120±4）；顶部/图标/键间/左边沿/底部、轻点及小抖动7项通过。移动后返回悬浮、中文“你好”上屏、极简退格删除汉字、按键内起始滑出不拖动、回车、隐藏重开/位置保持、键盘外触摸与右侧返回退出便签均完成基础验证；PID11157保持，本轮异常/ANR筛查为空。
+- 测试文字清理完毕，设备留在极简界面；未清数据、未开麦、未主动重启、未提交或发布。用户明确压力测试稍后，真实双指/语音、剪贴板交互、双屏/远程overlay及重启未验。纯几何单测不替代坐标集成验证；记录、失败现场及待确认压力计划见该诊断目录。
+
+## 2026-12-02 - 双模式与底部整条拖动，156 测试体验包
+
+- 按已批准方案只保留悬浮小键盘与极简模式；隐藏普通/桌面大键盘入口，旧模式与 overlay 布局恢复统一归一化，保留数字/符号/表情面板。极简原左侧返回键回到悬浮，原四个功能键不动。
+- `KeyboardPresentationMode` / 新 `KeyboardPresentationStore` 在设备加密存储记录 boot_count 与选择；新开机首次显示默认悬浮，同次开机重建保留选择。`AppPrefs` 将悬浮开关改为内部偏好；`KeyboardWindow`、`ButtonsBarUi` 封闭不保留的模式入口。
+- `InputView` 保留原48dp底部空间和右侧缩放按钮，全宽空白可拖动；新 `ic_move_four_way_20.xml` 显示20dp四向箭头；新 `FloatingDragGesture` 加触摸阈值和单触点跟踪，防轻触或双指切换跳位，取消拖到底部自动恢复大键盘。
+- 221复用独立Linux工具链构建；126项JVM测试通过，完整lint 0错误/161警告。版本保持1.4.12/293、系统UID与平台证书；APK `diagnostics/two-modes-156-20261202/KBoard-1.4.12-293-two-modes-test.apk`，SHA-256 `58d94c4ed881af7a4563a3bebb50b24dac892dc111772c955ad49e50b2713faa`。
+- 156无损覆盖并回读哈希一致；左右底边拖动、轻触、独立缩放、极简往返、中英文和符号输入、贴底不自动停靠及拖回、右侧系统返回通过；极简隐藏重开/桌面恢复/中继重建各3轮共9轮通过，无匹配崩溃/ANR。测试文本已清除，设备留在悬浮键盘供用户体验。
+- 用户后续授权真实重启：先切极简，再重启156；boot_count从3变4、boot_id变化，首次打开便签输入框默认悬浮，无手动模式切换；实际输入“你好”成功，新进程6190异常筛查为空，测试文本已清除。没有重新安装或修改APK；截图与证据为 `reboot-first-floating` / `reboot-input-check` / `reboot-final-ready`。
+- 带锁屏凭据首次未解锁、语音、实体键盘、多指真机与跨屏/远程overlay仍未测。前轮切屏异常未在本轮处理。不构成正式发布验收，未提交或上架；完整证据与审查边界见 `diagnostics/two-modes-156-20261202/RESULT.md`。
+
+## 2026-12-02 - 221 独立构建 1.4.12/293 并覆盖 156 基础验证
+
+- 本地主线同步至 `9366c60abf416a005792a7e9957e3b44ead879e4`，保留原有本地记录与无关改动。按用户指定在 221 的 `/home/richard/kboard-build-156-20261202` 独立环境编译，不修改 H730 正式配置或应用业务代码；Release 构建类型用于测试交付，版本不递增，未正式发布。
+- JDK17/SDK36/Build-tools36.1.0/NDK28.0.13004108/CMake3.31.6/Gradle9.4.1；116 项 JVM 测试通过，完整 lint 0 错误、161 警告。平台签名在本机完成，v1/v2/v3 与既定证书匹配，系统 UID 保持。
+- 新包 `diagnostics/build-221-156-20261202/KBoard-1.4.12-293-221-test.apk`，SHA-256 `771409f86bdb39d3f85bb495e823953f0070fe94a93a34fec28d4193730a0cd5`。156 无损覆盖安装、回读哈希相同，UID1000 与默认 IME 保留；旧包已备份。
+- 设置启动、中文候选上屏、英文输入、全键盘/极简模式、全键盘 Shift 切中英及右侧返回手势通过；显示隐藏/桌面恢复/中继重建各3轮共9轮通过，进程保持，无匹配崩溃/ANR。
+- 未通过项：本地便签中切屏请求 `current=0 target=2`、系统 `Applied displayId=2 imePolicy=0` 后，IME 仍为 D0；无闪退，根因未定位，不能认定本次引入或判为双屏验收通过。语音、物理键盘快打和商城等未测。详情见 `diagnostics/build-221-156-20261202/RESULT.md`。未提交、推送或发布。
+
 ## 2026-11-11 - 全键盘恢复为直接打开，不再提示切屏
 
 chore(release): bump version to 1.4.12 (293)
@@ -57,6 +100,14 @@ baseVersionCode 28 -> 29；arm64 产物 versionCode = 293，versionName = 1.4.12
 - 待验收：实体键盘右 Shift、`nihao`+Shift 上屏字母、Shift+A 不切换、长按 Shift 与 Ctrl+Shift 不切换；全局键盘 Shift 轻按切换且空格/中英键标签同步、按住 Shift 用触控板不切换、远端 Shift DOWN/UP 仍成对。
 - 风险：实体 Shift+物理鼠标选择若在 500ms 内松开，IME 无法感知鼠标，可能误切换；全局键盘按住 Shift 点字符但先松 Shift 再松字符时，切换会先于字符动作发生。
 
+## 2026-10-10 - 1.4.10 正式APK同步H730预置并提交审核
+
+- 按`kboard-h730-prebuilt-publish`及`h730-ssh-access`技能，将商城已发布1.4.10/272原包更新到218服务器`/home/richard/workspace/H730/vendor/newlink/prebuilts/apps/NLAPK/KBoard/KBoard.apk`；GitHub源码`f0370ed75e502d43e934d31106d625c6e2b4572f`，APK SHA-256 `ad8ee5ae83a50f9b0a39be24f81f52dd6cbe21293d48eded61f3325b2765b24f`。
+- 实际仓库为`/nl_nvme/richard/H730/vendor/newlink/prebuilts/apps`，原master有1个已等价合入的本地旧1.4.5提交、落后远端13个提交。经用户明确允许，先备份提交与旧KBoard目录，再变基到`4883b83facc80854696f67739c9ed5943c2a8323`，自动跳过旧等价提交，无冲突、不强制重置。
+- 从原APK仅提取24个arm64-v8a so并覆盖对应目录，名称集合与哈希均一致；这些so与旧预置内容相同，因此Git实际只变更`NLAPK/KBoard/KBoard.apk`。未改Android.mk、其他预置应用、系统镜像或设备数据。
+- H730提交`6ebd3e5158bc4a44e35be44326c732d3c00053da`，含标准版本、完整GitHub commit、APK哈希及三句变更摘要；推送`HEAD:refs/for/master`成功，Gerrit审核1402，Change-Id `I5f326ab4e6b1de998997627e70874039213ac488`。审核引用`refs/changes/02/1402/1`回读与提交一致，仍为待审核，不代表已合入master。
+- 服务器仓库外备份：`/home/richard/kboard-1.4.10-backup-20261010.9wloAc`，含旧文件tar、文件哈希清单、旧提交增量bundle及验证记录。提交后工作区干净，APK与24个so逐字节复核通过；未编译或刷入H730镜像。详细交付见`release/1.4.10/h730/prebuilt-review-20261010.md`。
+
 ## 2026-10-10 - 1.4.10/272 商城正式发布
 
 - 用户在本对话确认“人工验收项目已完成，请继续走正式上架流程”；人工项目按用户确认登记，不冒充代理独立实测。上一商城正式版1.4.5/222，本次1.4.10/272，2026-10-10 09:14:12（Asia/Shanghai）正式上架，app_id=20、history_id=263；已撤销仅升级测试的1.4.11/282草稿。
@@ -105,6 +156,11 @@ baseVersionCode 28 -> 29；arm64 产物 versionCode = 293，versionName = 1.4.12
 - 为避免与历史失败的 1.4.7+242 候选混淆，本次候选版本为 1.4.8+252。`compileReleaseKotlin --offline` 成功；按既有正式签名脚本完整 `assembleRelease --offline` 成功（含 native、R8、lintVital）。候选 `/Volumes/ORICO/kemi/kboard/fcitx5-android/build/kboard.apk` 为 `com.newlink.kemi.kboard`、arm64-v8a、1.4.8/252、SHA-256 `98fec2818c711b735737a5a68dcaae37d55fd7ac04ddb30813cb26f11367e35b`，v1/v2 验签通过，证书 SHA-256 `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`。
 - `:app:testDebugUnitTest --offline` 运行 32 个测试集、111 项测试，0 失败、0 错误、0 跳过；此静态/JVM 回归不替代真实 IME 代际切换。构建时尚未做真机专项，发布门禁为 BLOCK；后续还需复现“native 物理模式残留→新普通键盘”并验证候选恢复，再测物理浮动候选、跨屏 Overlay 及语音输入不回归。
 - 后续 63 无损覆盖安装返回 `Success`；实装 1.4.8/252、`userId=1000`、默认 IME 仍为主 `FcitxInputMethodService`，设备 `base.apk` 回读 SHA-256 与正式候选完全一致。普通便签正文真机点按 `nihao` 出现“你好”等汉字候选，选首项可提交；测试字已经删除，便签原正文恢复。截图 `/private/tmp/kboard252-local-nihao.png`、`/private/tmp/kboard252-local-commit.png`、`/private/tmp/kboard252-note-restored.png`。这是安装后的普通输入冒烟通过；旧坏现场经强停后本已恢复，本次没有再现 native 分页模式残留，不能据此宣称那条竞态已闭环。副屏此时显示正在构建的 Windows 终端，远控跨屏候选未操作，仍 BLOCK。
+## 2026-09-24 - 1.4.5 商城正式发布与在线升级验证
+
+- 正式包源码 `b2a2d4d04c51d9286eb1d80c25d8bce324c0ba4c`，版本 1.4.5+222，APK SHA-256 `8373ec85db3e2ef04daddb84eeae356a44b121c49e9fcbf36ec11ce96b4edfb2`。构建及完整 Release lint、JVM 测试通过。
+- H730 16.24 经 KEMI 商城从 1.4.4+182 在线升级到 1.4.5+222；再使用仅修改版本字段的 1.4.6+232 测试包在线升级，均成功。第二轮安装包回读哈希与构建包一致；系统 UID 和默认输入法保留。撤销 1.4.6 预发布后，将原 1.4.5 APK 直接发布为商城线上正式版。
+- 此轮真实语音输入、听写质量与长期稳定性未验，不计通过。详细记录见 `release/1.4.5/market/upgrade-and-publication-20260924.md`；测试机保留 1.4.6，不降级清数据。
 
 ## 2026-09-24 - 1.4.5 Release lint 错误修复
 

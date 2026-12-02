@@ -5,17 +5,17 @@ import org.junit.Test
 
 class KeyboardPresentationModeTest {
     @Test
-    fun `invalid persisted value falls back to normal keyboard`() {
-        assertEquals(KeyboardPresentationMode.Normal, KeyboardPresentationMode.decode("legacy"))
+    fun `legacy and invalid modes recover to floating`() {
+        listOf(null, "", "legacy", "normal", "desktop").forEach {
+            assertEquals(KeyboardPresentationMode.Floating, KeyboardPresentationMode.decode(it))
+        }
     }
 
     @Test
     fun `each explicit mode survives persistence round trip`() {
         listOf(
-            KeyboardPresentationMode.Normal,
             KeyboardPresentationMode.Floating,
-            KeyboardPresentationMode.Minimal,
-            KeyboardPresentationMode.Desktop
+            KeyboardPresentationMode.Minimal
         ).forEach { mode ->
             assertEquals(mode, KeyboardPresentationMode.decode(mode.persistedValue))
         }
@@ -32,11 +32,11 @@ class KeyboardPresentationModeTest {
     @Test
     fun `minimal cannot recursively return to itself`() {
         assertEquals(
-            KeyboardPresentationMode.Normal,
+            KeyboardPresentationMode.Floating,
             KeyboardPresentationMode.decodePrevious(KeyboardPresentationMode.Minimal.persistedValue)
         )
         assertEquals(
-            KeyboardPresentationMode.Desktop,
+            KeyboardPresentationMode.Floating,
             KeyboardPresentationMode.decodePrevious(KeyboardPresentationMode.Desktop.persistedValue)
         )
     }
