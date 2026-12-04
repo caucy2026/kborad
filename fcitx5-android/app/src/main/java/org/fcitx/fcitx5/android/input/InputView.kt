@@ -1122,9 +1122,15 @@ class InputView(
         val minX = -centeredLeft
         val maxX = width - centeredLeft - keyboardView.width
         val (minY, maxY) = minimalVerticalTranslationRange()
+        val xKey = minimalPositionKey("x")
+        val yKey = minimalPositionKey("y")
+        val x = KeyboardPositionCodec.encode(minimalSavedX, minX, maxX)
+        val y = KeyboardPositionCodec.encode(minimalSavedY, minY, maxY)
         context.getSharedPreferences("minimal_keyboard_position", Context.MODE_PRIVATE).edit()
-            .putInt(minimalPositionKey("x"), normalize(minimalSavedX, minX, maxX))
-            .putInt(minimalPositionKey("y"), normalize(minimalSavedY, minY, maxY))
+            .putInt(xKey, x.roundToInt())
+            .putInt(yKey, y.roundToInt())
+            .putFloat("${xKey}_precise", x)
+            .putFloat("${yKey}_precise", y)
             .apply()
     }
 
@@ -1134,10 +1140,12 @@ class InputView(
         val minX = -centeredLeft
         val maxX = width - centeredLeft - keyboardView.width
         val (minY, maxY) = minimalVerticalTranslationRange()
-        minimalSavedX = lerp(minX, maxX, prefs.getInt(minimalPositionKey("x"),
-            normalize(0f, minX, maxX)) / FLOATING_POSITION_SCALE.toFloat())
-        minimalSavedY = lerp(minY, maxY, prefs.getInt(minimalPositionKey("y"),
-            normalize(0f, minY, maxY)) / FLOATING_POSITION_SCALE.toFloat())
+        val xKey = minimalPositionKey("x")
+        val yKey = minimalPositionKey("y")
+        minimalSavedX = KeyboardPositionCodec.decode(minX, maxX,
+            prefs.getInt(xKey, normalize(0f, minX, maxX)), prefs.getFloat("${xKey}_precise", Float.NaN))
+        minimalSavedY = KeyboardPositionCodec.decode(minY, maxY,
+            prefs.getInt(yKey, normalize(0f, minY, maxY)), prefs.getFloat("${yKey}_precise", Float.NaN))
         updateMinimalKeyboardPosition(minimalSavedX, minimalSavedY)
     }
 
@@ -1414,8 +1422,11 @@ class InputView(
         val minX = -panelLeft
         val maxX = panelLeft
         val (minY, maxY) = floatingVerticalTranslationRange()
-        val x = lerp(minX, maxX, floatingKeyboardPositionX.getValue() / FLOATING_POSITION_SCALE.toFloat())
-        val y = lerp(minY, maxY, floatingKeyboardPositionY.getValue() / FLOATING_POSITION_SCALE.toFloat())
+        val precise = context.getSharedPreferences("floating_keyboard_position_precision", Context.MODE_PRIVATE)
+        val x = KeyboardPositionCodec.decode(minX, maxX, floatingKeyboardPositionX.getValue(),
+            precise.getFloat("x", Float.NaN))
+        val y = KeyboardPositionCodec.decode(minY, maxY, floatingKeyboardPositionY.getValue(),
+            precise.getFloat("y", Float.NaN))
         updateFloatingKeyboardPosition(x, y)
     }
 
@@ -1425,8 +1436,12 @@ class InputView(
         val minX = -panelLeft
         val maxX = panelLeft
         val (minY, maxY) = floatingVerticalTranslationRange()
-        floatingKeyboardPositionX.setValue(normalize(keyboardView.translationX, minX, maxX))
-        floatingKeyboardPositionY.setValue(normalize(keyboardView.translationY, minY, maxY))
+        val x = KeyboardPositionCodec.encode(keyboardView.translationX, minX, maxX)
+        val y = KeyboardPositionCodec.encode(keyboardView.translationY, minY, maxY)
+        context.getSharedPreferences("floating_keyboard_position_precision", Context.MODE_PRIVATE).edit()
+            .putFloat("x", x).putFloat("y", y).apply()
+        floatingKeyboardPositionX.setValue(x.roundToInt())
+        floatingKeyboardPositionY.setValue(y.roundToInt())
     }
 
     private fun normalize(value: Float, min: Float, max: Float): Int {
@@ -1435,8 +1450,6 @@ class InputView(
             .roundToInt()
             .coerceIn(0, FLOATING_POSITION_SCALE)
     }
-
-    private fun lerp(min: Float, max: Float, fraction: Float): Float = min + (max - min) * fraction
 
     private fun updateKeyboardSize() {
         windowManager.view.updateLayoutParams {
