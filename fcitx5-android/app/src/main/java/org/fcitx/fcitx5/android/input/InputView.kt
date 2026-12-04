@@ -12,6 +12,7 @@ import android.graphics.Color
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Outline
+import android.graphics.Region
 import android.os.Build
 import android.util.Log
 import android.view.MotionEvent
@@ -108,6 +109,17 @@ class InputView(
 
     val reusableForImeShow: Boolean
         get() = !disposed
+
+    override fun gatherTransparentRegion(region: Region?): Boolean {
+        if (overlayRequestId == null) return super.gatherTransparentRegion(region)
+        // This View is the entire translucent APPLICATION_OVERLAY surface. Its movable
+        // children translate without a layout pass. No fixed subregion of this surface
+        // is guaranteed transparent for the lifetime of a compositor hint. Use the
+        // actual pixels' alpha; an empty hint does NOT make the surface opaque/touchable.
+        super.gatherTransparentRegion(region)
+        region?.setEmpty()
+        return false
+    }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
         val requestId = overlayRequestId
