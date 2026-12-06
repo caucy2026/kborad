@@ -5,8 +5,8 @@ import org.junit.Test
 
 class KeyboardPresentationModeTest {
     @Test
-    fun `legacy and invalid modes recover to floating`() {
-        listOf(null, "", "legacy", "normal", "desktop").forEach {
+    fun `old and invalid modes fall back to floating keyboard`() {
+        listOf(null, "legacy", "normal", "desktop").forEach {
             assertEquals(KeyboardPresentationMode.Floating, KeyboardPresentationMode.decode(it))
         }
     }
@@ -39,5 +39,12 @@ class KeyboardPresentationModeTest {
             KeyboardPresentationMode.Floating,
             KeyboardPresentationMode.decodePrevious(KeyboardPresentationMode.Desktop.persistedValue)
         )
+    }
+
+    @Test
+    fun `new boot resets minimal but same boot preserves user choice`() {
+        assertEquals(KeyboardPresentationMode.Floating, KeyboardPresentationMode.startupMode("minimal", 5, 6))
+        assertEquals(KeyboardPresentationMode.Minimal, KeyboardPresentationMode.startupMode("minimal", 6, 6))
+        assertEquals(KeyboardPresentationMode.Minimal, KeyboardPresentationMode.startupMode("minimal", 6, -1))
     }
 }

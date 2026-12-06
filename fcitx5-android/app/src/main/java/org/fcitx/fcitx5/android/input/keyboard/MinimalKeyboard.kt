@@ -10,9 +10,9 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.view.ViewGroup
 import android.widget.LinearLayout
 import android.widget.TextView
-import androidx.core.view.allViews
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -62,16 +62,17 @@ class MinimalKeyboard private constructor(
     val voiceButton: ToolButton
         get() = controls.voiceButton
 
-    private val dragSession = MinimalKeyboardDragSession()
+    private var draggingBlank = false
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
-        // Blank content shares one original DOWN decision; the outer footer uses the same
-        // ownership rule in MinimalDragContainer, without a separate handle touch listener.
-        val ownsDrag = dragSession.ownsEvent(event.actionMasked) {
-            isBlankDragOrigin(event.x, event.y) && controls.onDrag(this, event)
-        }
-        if (ownsDrag) {
-            if (event.actionMasked != MotionEvent.ACTION_DOWN) controls.onDrag(this, event)
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) {
+            draggingBlank = isBlankDragOrigin(event.x, event.y) && controls.onDrag(this, event)
+            if (draggingBlank) return true
+        } else if (draggingBlank) {
+            controls.onDrag(this, event)
+            if (event.actionMasked == MotionEvent.ACTION_UP || event.actionMasked == MotionEvent.ACTION_CANCEL) {
+                draggingBlank = false
+            }
             return true
         }
         return super.dispatchTouchEvent(event)
@@ -79,23 +80,26 @@ class MinimalKeyboard private constructor(
 
     private fun isBlankDragOrigin(x: Float, y: Float): Boolean {
         val origin = IntArray(2).also(::getLocationOnScreen)
-        fun area(view: View, horizontalInset: Int = 0, verticalInset: Int = 0): MinimalKeyboardTouchPolicy.Area {
+        val areas = mutableListOf<MinimalKeyboardTouchPolicy.Area>()
+        fun protect(view: View, horizontal: Int = 0, vertical: Int = 0) {
+            if (view.visibility != View.VISIBLE) return
             val location = IntArray(2).also(view::getLocationOnScreen)
             val left = (location[0] - origin[0]).toFloat()
             val top = (location[1] - origin[1]).toFloat()
-            return MinimalKeyboardTouchPolicy.Area(
-                left + horizontalInset, top + verticalInset,
-                left + view.width - horizontalInset, top + view.height - verticalInset
+            areas += MinimalKeyboardTouchPolicy.Area(
+                left + horizontal, top + vertical,
+                left + view.width - horizontal, top + view.height - vertical
             )
         }
-        // The first two KeyViews also draw the keycaps underneath the return/voice buttons.
-        // Protect all five visible keycaps, while allowing their outer margins to drag.
-        val protectedAreas = allViews.filterIsInstance<KeyView>().filter { it.isShown }
-            .map { area(it, it.hMargin, it.vMargin) }.toMutableList()
-        listOf(controls.hideButton, controls.statusText)
-            .filter { it.isShown }
-            .forEach { protectedAreas.add(area(it)) }
-        return MinimalKeyboardTouchPolicy.canStartDrag(x, y, width.toFloat(), height.toFloat(), protectedAreas)
+        fun visit(view: View) {
+            if (view.visibility != View.VISIBLE) return
+            if (view is KeyView) protect(view, view.hMargin, view.vMargin)
+            else if (view is ViewGroup) for (index in 0 until view.childCount) visit(view.getChildAt(index))
+        }
+        visit(this)
+        listOf(controls.backButton, controls.voiceButton, controls.hideButton, controls.statusText)
+            .forEach { protect(it) }
+        return MinimalKeyboardTouchPolicy.canStartDrag(x, y, width.toFloat(), height.toFloat(), areas)
     }
 
     init {
@@ -143,7 +147,7 @@ class MinimalKeyboard private constructor(
     }
 
     override fun onDetach() {
-        dragSession.reset()
+        draggingBlank = false
         if (!attached) return
         attached = false
         ClipboardManager.removeOnUpdateListener(clipboardListener)

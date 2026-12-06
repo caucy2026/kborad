@@ -156,6 +156,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private var pendingTouchHideRequest: Runnable? = null
     private var pendingTouchHideHost: View? = null
     private var pendingTouchHideSource: View? = null
+    private var floatingOutsideObserver: FloatingImeOutsideTouchObserver? = null
+    private var floatingOutsideWindow: Window? = null
+    private var floatingOutsideAddedFlags = 0
 
     private lateinit var pkgNameCache: PackageNameCache
 
@@ -365,6 +368,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private fun releaseOwnedResources(reason: String) {
         if (ownedResourcesReleased) return
+        removeFloatingOutsideObserver()
         retireImeWindow()
         ownedResourcesReleased = true
         Log.i(
@@ -1164,6 +1168,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        removeFloatingOutsideObserver()
         DesktopNavigationHideBridge.onImeWindowShown(
             applicationContext,
             currentImeDisplayId(),
@@ -1179,6 +1184,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             }
         }
         inputView?.onImeWindowShown()
+        syncFloatingOutsideObserver()
         inputView?.requestCurrentDisplayInsets("window_shown")
         try {
             highlightColor = styledColor(android.R.attr.colorAccent).alpha(0.4f)
@@ -1190,6 +1196,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onWindowHidden() {
         Log.i("KBoardNavTrace", "window hidden display=${currentImeDisplayId()}")
+        removeFloatingOutsideObserver()
         cancelPendingTouchHideRequest()
         releaseDesktopInputStates()
         DesktopNavigationHideBridge.onImeWindowHidden()
@@ -1301,7 +1308,59 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private var inputViewLocation = intArrayOf(0, 0)
 
+    private fun syncFloatingOutsideObserver() {
+        val imeWindow = window.window ?: return
+        val enabled = !ownedResourcesReleased && isInputViewShown &&
+            inputView?.usesFloatingImeInsets == true && !KBoardOverlaySession.isPhysicalOverlayActive
+        if (!enabled) {
+            removeFloatingOutsideObserver()
+            return
+        }
+        if (floatingOutsideWindow === imeWindow && imeWindow.callback === floatingOutsideObserver) return
+        removeFloatingOutsideObserver()
+        val observer = FloatingImeOutsideTouchObserver(imeWindow.callback, {
+            !ownedResourcesReleased && floatingOutsideWindow === imeWindow &&
+                isInputViewShown && inputView?.usesFloatingImeInsets == true &&
+                !KBoardOverlaySession.isPhysicalOverlayActive && showingDialog?.isShowing != true
+        }, {
+            cancelPendingShow()
+            cancelPendingTouchHideRequest()
+            releaseDesktopInputStates()
+            Timber.tag("KBoardOutsideTouch").i("hide ordinary IME display=%d", currentImeDisplayId())
+            hideWindow()
+            requestHideSelf(0)
+        })
+        floatingOutsideObserver = observer
+        floatingOutsideWindow = imeWindow
+        observer.restartSession()
+        imeWindow.callback = observer
+        val flags = WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH or
+            WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+        floatingOutsideAddedFlags = flags and imeWindow.attributes.flags.inv()
+        if (floatingOutsideAddedFlags != 0) imeWindow.addFlags(floatingOutsideAddedFlags)
+    }
+
+    private fun removeFloatingOutsideObserver() {
+        val observer = floatingOutsideObserver ?: return
+        observer.stop()
+        floatingOutsideWindow?.let { imeWindow ->
+            if (imeWindow.callback === observer) imeWindow.callback = observer.original
+            if (floatingOutsideAddedFlags != 0) imeWindow.clearFlags(floatingOutsideAddedFlags)
+        }
+        floatingOutsideObserver = null
+        floatingOutsideWindow = null
+        floatingOutsideAddedFlags = 0
+    }
+
     override fun onComputeInsets(outInsets: Insets) {
+        syncFloatingOutsideObserver()
+        inputView?.ordinaryFloatingTouchableRegion()?.let { region ->
+            outInsets.contentTopInsets = decorView.height
+            outInsets.visibleTopInsets = decorView.height
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+            outInsets.touchableRegion.set(region)
+            return
+        }
         inputView?.minimalTouchableBounds()?.let { bounds ->
             outInsets.contentTopInsets = decorView.height
             outInsets.visibleTopInsets = decorView.height
@@ -1590,6 +1649,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        floatingOutsideObserver?.restartSession()
         if (!KBoardOverlaySession.isOverlayEditor(attribute)) {
             window.window?.decorView?.display?.displayId?.let(
                 KBoardOverlaySession::closeForRegularInput
@@ -1972,6 +2032,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        removeFloatingOutsideObserver()
         cancelPendingShow()
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
         cancelPendingTouchHideRequest()
@@ -1992,6 +2053,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        removeFloatingOutsideObserver()
         super.onFinishInput()
         Timber.d("onFinishInput")
         cancelPendingTouchHideRequest()
@@ -2006,6 +2068,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onUnbindInput() {
+        removeFloatingOutsideObserver()
         // InputMethodService clears currentInputBinding during super.onUnbindInput(). Capture
         // the editor uid first so the native context is always deactivated for this session.
         val uid = currentInputBinding?.uid

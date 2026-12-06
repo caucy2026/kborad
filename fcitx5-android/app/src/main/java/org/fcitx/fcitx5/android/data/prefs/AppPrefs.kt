@@ -33,15 +33,15 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val lastSymbolLayout = string("last_symbol_layout", PickerWindow.Key.Symbol.name)
         val lastKeyboardPresentationMode = string(
             "last_keyboard_presentation_mode",
-            KeyboardPresentationMode.Floating.persistedValue
+            KeyboardPresentationMode.Normal.persistedValue
         )
         val previousKeyboardPresentationMode = string(
             "previous_keyboard_presentation_mode",
-            KeyboardPresentationMode.Floating.persistedValue
+            KeyboardPresentationMode.Normal.persistedValue
         )
         val previousKeyboardLayoutName = string(
             "previous_keyboard_layout_name",
-            KeyboardPresentationMode.Floating.layoutName
+            KeyboardPresentationMode.Normal.layoutName
         )
         val lastPickerType = string("last_picker_type", PickerWindow.Key.Emoji.name)
         val verboseLog = bool("verbose_log", false)
@@ -145,7 +145,6 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
             switch(R.string.reset_keyboard_on_focus_change, "reset_keyboard_on_focus_change", true)
         val expandToolbarByDefault =
             switch(R.string.expand_toolbar_by_default, "expand_toolbar_by_default", true)
-        // Internal geometry flag, no docked-mode switch in settings.
         val floatingKeyboard = ManagedPreference.PBool(
             sharedPreferences, "floating_keyboard", true
         ).also { it.register() }

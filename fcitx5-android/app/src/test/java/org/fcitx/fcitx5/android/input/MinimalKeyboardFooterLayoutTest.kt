@@ -4,37 +4,40 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MinimalKeyboardFooterLayoutTest {
-    @Test
-    fun `ordinary H730 reuses existing padding but stops above system navigation`() {
-        val layout = MinimalKeyboardFooterLayout.calculate(224, 96, 96, false)
-        assertEquals(320, layout.panelHeight)
-        assertEquals(0, layout.handleBottomMargin)
-        assertEquals(-96f, layout.safeMaxTranslationY)
+    @Test fun `raised ordinary panel moves icon into unused bottom strip`() {
+        assertEquals(96, MinimalKeyboardFooterLayout.handleTranslation(96, 0, 0))
     }
 
-    @Test
-    fun `overlay reserves separate footer above its navigation controls`() {
-        val layout = MinimalKeyboardFooterLayout.calculate(224, 96, 96, true)
-        assertEquals(416, layout.panelHeight)
-        assertEquals(96, layout.handleBottomMargin)
-        assertEquals(0f, layout.safeMaxTranslationY)
-        assertEquals(224, layout.panelHeight - layout.handleBottomMargin - 96)
+    @Test fun `docked and partially docked panels keep icon above real navigation`() {
+        assertEquals(0, MinimalKeyboardFooterLayout.handleTranslation(96, 96, 0))
+        assertEquals(56, MinimalKeyboardFooterLayout.handleTranslation(96, 40, 0))
     }
 
-    @Test
-    fun `zero navigation inset still leaves a full drag footer without shrinking keys`() {
-        val layout = MinimalKeyboardFooterLayout.calculate(224, 96, 0, false)
-        assertEquals(320, layout.panelHeight)
-        assertEquals(224, layout.panelHeight - layout.handleBottomMargin - 96)
-        assertEquals(0f, layout.safeMaxTranslationY)
+    @Test fun `remote icon sits at bottom without covering its gesture pill`() {
+        assertEquals(68, MinimalKeyboardFooterLayout.handleTranslation(96, 0, 28))
+        assertEquals(0, MinimalKeyboardFooterLayout.handleTranslation(24, 0, 28))
+        assertEquals(0, MinimalKeyboardFooterLayout.handleTranslation(0, 0, 0))
     }
 
-    @Test
-    fun `larger navigation inset does not stretch key rows`() {
-        val layout = MinimalKeyboardFooterLayout.calculate(224, 96, 120, false)
-        assertEquals(344, layout.panelHeight)
-        assertEquals(24, layout.handleBottomMargin)
-        assertEquals(224, layout.panelHeight - layout.handleBottomMargin - 96)
-        assertEquals(-120f, layout.safeMaxTranslationY)
+    @Test fun `ordinary layout reuses existing footer without growing original panel`() {
+        val footer = MinimalKeyboardFooterLayout.calculate(224, 48, 96)
+        assertEquals(320, footer.panelHeight)
+        assertEquals(48, footer.handleHeight)
+        assertEquals(224, footer.panelHeight - 96)
+    }
+
+    @Test fun `zero inset does not shrink keys or enlarge icon band`() {
+        val footer = MinimalKeyboardFooterLayout.calculate(224, 48, 0)
+        assertEquals(224, footer.panelHeight)
+        assertEquals(48, footer.handleHeight)
+    }
+
+    @Test fun `overlay footer does not add height for decoration or navigation buttons`() {
+        listOf(0, 24, 48, 75, 96).forEach { nav ->
+            val footer = MinimalKeyboardFooterLayout.calculate(224, 48, nav)
+            assertEquals(48, footer.handleHeight)
+            assertEquals(224 + nav, footer.panelHeight)
+            assertEquals(224, footer.panelHeight - nav)
+        }
     }
 }

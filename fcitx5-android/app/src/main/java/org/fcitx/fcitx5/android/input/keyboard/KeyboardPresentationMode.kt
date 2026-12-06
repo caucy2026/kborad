@@ -13,7 +13,7 @@ enum class KeyboardPresentationMode(val persistedValue: String, val layoutName: 
         fun decodePrevious(value: String?): KeyboardPresentationMode =
             decode(value).takeUnless { it == Minimal } ?: Floating
 
-        fun startupMode(value: String?, savedBootCount: Int, currentBootCount: Int): KeyboardPresentationMode =
-            if (currentBootCount >= 0 && currentBootCount != savedBootCount) Floating else decode(value)
+        fun startupMode(value: String?, savedBoot: Int, currentBoot: Int): KeyboardPresentationMode =
+            if (currentBoot >= 0 && savedBoot != currentBoot) Floating else decode(value)
     }
 }

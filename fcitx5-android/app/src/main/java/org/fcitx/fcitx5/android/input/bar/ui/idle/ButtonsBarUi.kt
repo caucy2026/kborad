@@ -46,10 +46,12 @@ class ButtonsBarUi(override val ctx: Context, private val theme: Theme) : Ui {
     }
 
     val floatingKeyboardButton = toolButton(R.drawable.ic_floating_keyboard_24).apply {
+        visibility = View.GONE
         contentDescription = ctx.getString(R.string.floating_keyboard)
     }
 
     val desktopKeyboardButton = toolButton(R.drawable.ic_baseline_keyboard_24).apply {
+        visibility = View.GONE
         contentDescription = ctx.getString(R.string.desktop_keyboard)
     }
 
