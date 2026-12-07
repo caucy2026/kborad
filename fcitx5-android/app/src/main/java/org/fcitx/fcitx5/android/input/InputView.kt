@@ -438,6 +438,7 @@ class InputView(
     private var floatingHandleDownY = 0f
     private var floatingStartX = 0f
     private var floatingStartY = 0f
+    private var floatingDragHadMultiplePointers = false
     private var floatingResizeStartWidth = 0
     private var floatingResizeStartHeight = 0
     private var floatingResizeDownX = 0f
@@ -1119,8 +1120,10 @@ class InputView(
 
     fun onMinimalKeyboardDrag(view: View, event: MotionEvent): Boolean {
         if (!minimalKeyboardMode) return false
+        if (event.pointerCount > 1) floatingDragHadMultiplePointers = true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                floatingDragHadMultiplePointers = event.pointerCount > 1
                 setKeyboardDragHighlighted(true)
                 floatingHandleDownX = event.rawX
                 floatingHandleDownY = event.rawY
@@ -1137,6 +1140,15 @@ class InputView(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                // UP can carry movement beyond the last MOVE; do not persist a sampled
+                // shortfall on every drag. CANCEL is not a committed release position.
+                // With multiple fingers, the final UP may belong to a different pointer.
+                if (event.actionMasked == MotionEvent.ACTION_UP && !floatingDragHadMultiplePointers) {
+                    updateMinimalKeyboardPosition(
+                        floatingStartX + event.rawX - floatingHandleDownX,
+                        floatingStartY + event.rawY - floatingHandleDownY
+                    )
+                }
                 setKeyboardDragHighlighted(false)
                 view.parent.requestDisallowInterceptTouchEvent(false)
                 minimalSavedX = keyboardView.translationX
@@ -1295,8 +1307,10 @@ class InputView(
 
     private fun onFloatingWindowHandleTouch(view: View, event: MotionEvent): Boolean {
         if (!floatingKeyboard.getValue()) return false
+        if (event.pointerCount > 1) floatingDragHadMultiplePointers = true
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                floatingDragHadMultiplePointers = event.pointerCount > 1
                 setKeyboardDragHighlighted(true)
                 floatingHandleDownX = event.rawX
                 floatingHandleDownY = event.rawY
@@ -1313,6 +1327,14 @@ class InputView(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                // Use the same bounds and direct-follow arithmetic as MOVE, including
+                // the final sample. A cancelled gesture keeps its last rendered position.
+                if (event.actionMasked == MotionEvent.ACTION_UP && !floatingDragHadMultiplePointers) {
+                    updateFloatingKeyboardPosition(
+                        floatingStartX + event.rawX - floatingHandleDownX,
+                        floatingStartY + event.rawY - floatingHandleDownY
+                    )
+                }
                 setKeyboardDragHighlighted(false)
                 view.parent.requestDisallowInterceptTouchEvent(false)
                 // The docked mode is hidden; retain the original floating position instead.
