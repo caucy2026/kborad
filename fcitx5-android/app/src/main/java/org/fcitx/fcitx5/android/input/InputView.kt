@@ -115,6 +115,11 @@ class InputView(
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        // Clear stale feedback without changing event routing or gesture ownership.
+        if (event.actionMasked == MotionEvent.ACTION_DOWN ||
+            event.actionMasked == MotionEvent.ACTION_UP ||
+            event.actionMasked == MotionEvent.ACTION_CANCEL
+        ) setKeyboardDragHighlighted(false)
         val requestId = overlayRequestId
         if (requestId == null) return super.dispatchTouchEvent(event)
 
@@ -399,6 +404,33 @@ class InputView(
         override fun getOutline(view: View, outline: Outline) {
             outline.setRoundRect(0, 0, view.width, view.height, dp(FLOATING_KEYBOARD_RADIUS_DP).toFloat())
         }
+    }
+
+    private val dragHighlightBorder by lazy {
+        KeyboardDragHighlightDrawable(resources.displayMetrics.density, dp(FLOATING_KEYBOARD_RADIUS_DP).toFloat())
+    }
+    private val floatingDragHighlight by lazy {
+        KeyboardDragHighlightDrawable(resources.displayMetrics.density, handle = true)
+    }
+    private val minimalDragHighlight by lazy {
+        KeyboardDragHighlightDrawable(resources.displayMetrics.density, handle = true)
+    }
+    private val dragHighlightState = KeyboardDragHighlightState { active ->
+        keyboardView.foreground = if (active) dragHighlightBorder else null
+        floatingWindowHandle.background = if (active) floatingDragHighlight else null
+        minimalWindowHandle.background = if (active) minimalDragHighlight else null
+        val color = if (active) KeyboardDragHighlightDrawable.BLUE else theme.altKeyTextColor
+        floatingWindowHandle.setColorFilter(color)
+        minimalWindowHandle.setColorFilter(color)
+    }
+
+    private fun setKeyboardDragHighlighted(active: Boolean) {
+        if (inputViewHierarchyReady) dragHighlightState.setActive(active)
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility != VISIBLE) setKeyboardDragHighlighted(false)
     }
 
     private var floatingHandleDownX = 0f
@@ -792,6 +824,7 @@ class InputView(
     }
 
     fun setDesktopKeyboardMode(enabled: Boolean) {
+        setKeyboardDragHighlighted(false)
         if (!inputViewHierarchyReady) {
             pendingDesktopKeyboardMode = enabled
             return
@@ -897,6 +930,7 @@ class InputView(
     }
 
     fun setMinimalKeyboardMode(enabled: Boolean, voiceButton: ToolButton?) {
+        setKeyboardDragHighlighted(false)
         if (!inputViewHierarchyReady) {
             pendingMinimalKeyboardMode = enabled to voiceButton
             return
@@ -1073,6 +1107,7 @@ class InputView(
         if (!minimalKeyboardMode) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                setKeyboardDragHighlighted(true)
                 floatingHandleDownX = event.rawX
                 floatingHandleDownY = event.rawY
                 floatingStartX = keyboardView.translationX
@@ -1088,6 +1123,7 @@ class InputView(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                setKeyboardDragHighlighted(false)
                 view.parent.requestDisallowInterceptTouchEvent(false)
                 minimalSavedX = keyboardView.translationX
                 minimalSavedY = keyboardView.translationY
@@ -1188,6 +1224,7 @@ class InputView(
     }
 
     private fun updateFloatingKeyboardLayout() {
+        setKeyboardDragHighlighted(false)
         if (minimalKeyboardMode) {
             floatingWindowHandle.visibility = GONE
             floatingResizeButton.visibility = GONE
@@ -1245,6 +1282,7 @@ class InputView(
         if (!floatingKeyboard.getValue()) return false
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                setKeyboardDragHighlighted(true)
                 floatingHandleDownX = event.rawX
                 floatingHandleDownY = event.rawY
                 floatingStartX = keyboardView.translationX
@@ -1260,6 +1298,7 @@ class InputView(
                 return true
             }
             MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                setKeyboardDragHighlighted(false)
                 view.parent.requestDisallowInterceptTouchEvent(false)
                 // The docked mode is hidden; retain the original floating position instead.
                 saveFloatingKeyboardPosition()
@@ -1588,6 +1627,7 @@ class InputView(
      * called when [InputView] is about to show, or restart
      */
     fun startInput(info: EditorInfo, capFlags: CapabilityFlags, restarting: Boolean = false) {
+        setKeyboardDragHighlighted(false)
         broadcaster.onStartInput(info, capFlags)
         returnKeyDrawable.updateDrawableOnEditorInfo(info)
         if (focusChangeResetKeyboard || !restarting) {
@@ -1647,6 +1687,7 @@ class InputView(
     }
 
     fun onImeWindowHidden() {
+        setKeyboardDragHighlighted(false)
         imeWindowVisible = false
         keyboardWindow.onImeWindowHidden()
     }

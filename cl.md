@@ -1,5 +1,13 @@
 # KBoard 输入法项目变更日志（cl）
 
+## 2026-12-07 - 两种小键盘增加拖动选中反馈（Release 构建并部署）
+
+- 按已确认效果加入2dp蓝色内描边、蓝色四向箭头和浅蓝圆底；按住原拖动区域亮起，松手、取消、模式切换及窗口隐藏时清除。只修改`InputView.kt`的视觉接线，新增`KeyboardDragHighlightDrawable.kt`、`KeyboardDragHighlightState.kt`及3项状态单测；未改拖动坐标、保存、命中范围、尺寸、透明度、切屏或ASR。
+- 按构建技能使用221独立目录，基线`2cfc90d8b007cc935b29e3d09ab98018ee147a13`加本次未提交补丁；四文件SHA已归档。RED三项按预期失败，GREEN全量132项通过；Release构建成功，lint 0错误/161已有警告。本机原平台密钥签名，v1/v2/v3及证书核验通过。
+- APK：`release-output/1.4.18-drag-highlight-20261207/kboard.apk`，1.4.18/353、arm64-v8a、system UID，SHA256 `3fba12035d0a98a10f5bd284871e7260ab17ab2cf1da22324b74b717754d7fc8`。156与47均`install -r`成功，回读base.apk哈希一致；无清数据、卸载、重启或自动开麦。
+- 47真机确认两种模式按住/移动高亮、松手恢复、空白区拖动、模式往返、普通Shift按键不点亮拖动边框，以及按住期间返回收起后重开不残留；截图显示装饰未改变面板大小。限定时间AndroidRuntime/ActivityManager日志未匹配KBoard致命异常/ANR。
+- 156已安装并验证包身份，但前台随后从便签变为远程办公，停止继续注入以免干扰；该机拖动效果未判通过。未完成远程覆盖层/双屏组合、语音、完整文字实收和全量发布门禁，不等同商城发布。代码未提交/推送，商城未操作。证据：`diagnostics/drag-highlight-20261207/RESULT.md`。
+
 ## 2026-12-06 - 语音小键盘恢复原尺寸及统一不透明度（工程测试）
 
 - 按用户要求撤掉新增24dp底部图标带，恢复原112dp内容区加原导航预留，四向图标复用现有底部空白；极简alpha由0.85改为1，与悬浮一致。产品增量仅`InputView.kt`、`MinimalKeyboardFooterLayout.kt`，调整Footer单测；按键大小、原拖动计算/保存、切屏协议、ASR及远程桌面源码未改。
