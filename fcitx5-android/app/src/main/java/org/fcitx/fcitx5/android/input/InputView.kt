@@ -395,6 +395,7 @@ class InputView(
     private var lockedDesktopKeyboardHeightPx = 0
     private var lastInsetsDisplayId = android.view.Display.INVALID_DISPLAY
     private var lastNavigationBottomInset = -1
+    private var lastMinimalDragBottomInset = -1
     private var lastStatusBarTopInset = -1
     private val deferredInsetsRefresh = Runnable {
         if (!disposed && isAttachedToWindow) requestApplyInsets()
@@ -1066,16 +1067,29 @@ class InputView(
         ).toFloat()
     }
 
-    private fun minimalNavigationTouchInset(): Int =
+    private fun minimalNavigationTouchInset(insets: WindowInsetsCompat? = ViewCompat.getRootWindowInsets(this)): Int =
         // The reserved footer can be taller than the actual navigation/gesture strip.
         // Only the latter is owned by SystemUI; do not push the icon back into the keys.
-        ViewCompat.getRootWindowInsets(this)
-            ?.getInsetsIgnoringVisibility(
-                WindowInsetsCompat.Type.navigationBars() or
-                    WindowInsetsCompat.Type.mandatorySystemGestures()
-            )?.bottom
+        insets?.getInsetsIgnoringVisibility(
+            WindowInsetsCompat.Type.navigationBars() or
+                WindowInsetsCompat.Type.mandatorySystemGestures()
+        )?.bottom
             ?: if (overlayRequestId != null) context.navbarFrameHeight()
             else lastNavigationBottomInset.coerceAtLeast(0)
+
+    private fun minimalBottomTranslationLimit(): Float {
+        if (height == 0 || keyboardView.height == 0) return 0f
+        val host = rootView
+        val hostOrigin = IntArray(2).also(host::getLocationOnScreen)
+        val contentOrigin = IntArray(2).also(this::getLocationOnScreen)
+        // Use the panel's untranslated bottom, not its current position: clamping must be
+        // idempotent. Keep the saved-position coordinate range unchanged for old settings.
+        return MinimalKeyboardFooterLayout.bottomTranslationLimit(
+            hostOrigin[1] + host.height,
+            contentOrigin[1] + keyboardView.bottom,
+            minimalNavigationTouchInset()
+        )
+    }
 
     // Child controls receive DOWN first. Only unhandled blank space reaches this listener;
     // a second pointer on the decorative icon cannot steal a key's existing touch stream.
@@ -1198,8 +1212,9 @@ class InputView(
         val minX = -centeredLeft
         val maxX = width - centeredLeft - keyboardView.width
         val (minY, maxY) = minimalVerticalTranslationRange()
+        val safeMaxY = minOf(maxY, minimalBottomTranslationLimit()).coerceAtLeast(minY)
         keyboardView.translationX = clampToLayoutRange(x, minX, maxX)
-        keyboardView.translationY = clampToLayoutRange(y, minY, maxY)
+        keyboardView.translationY = clampToLayoutRange(y, minY, safeMaxY)
         preedit.ui.root.translationX = keyboardView.translationX
         preedit.ui.root.translationY = keyboardView.translationY
         // Refresh the IME touchable region after dragging; transparent space stays usable.
@@ -1562,6 +1577,7 @@ class InputView(
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
         val displayId = display?.displayId ?: android.view.Display.INVALID_DISPLAY
         val bottomInset = getNavBarBottomInset(insets)
+        val dragBottomInset = minimalNavigationTouchInset(WindowInsetsCompat.toWindowInsetsCompat(insets, this))
         val statusTopInset = WindowInsetsCompat.toWindowInsetsCompat(insets, this)
             .getInsetsIgnoringVisibility(WindowInsetsCompat.Type.statusBars()).top
         // A physical Overlay is not a system IME window. Its bottom navigation strip is rendered
@@ -1574,13 +1590,14 @@ class InputView(
             bottomMargin = appliedBottomInset
         }
         if (displayId != lastInsetsDisplayId || appliedBottomInset != lastNavigationBottomInset ||
-            statusTopInset != lastStatusBarTopInset) {
+            statusTopInset != lastStatusBarTopInset || dragBottomInset != lastMinimalDragBottomInset) {
             Log.i(
                 INSETS_LOG_TAG,
                 "apply display=$displayId navigationBottom=$appliedBottomInset desktop=$desktopKeyboardMode"
             )
             lastInsetsDisplayId = displayId
             lastNavigationBottomInset = appliedBottomInset
+            lastMinimalDragBottomInset = dragBottomInset
             lastStatusBarTopInset = statusTopInset
             updateFloatingImeContentBounds()
             if (minimalKeyboardMode) {

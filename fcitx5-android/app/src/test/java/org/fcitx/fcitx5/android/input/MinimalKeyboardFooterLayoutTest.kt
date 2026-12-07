@@ -4,6 +4,26 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class MinimalKeyboardFooterLayoutTest {
+    @Test fun `full height panel stops above navigation without changing its size`() {
+        assertEquals(-96f, MinimalKeyboardFooterLayout.bottomTranslationLimit(1280, 1280, 96), 0f)
+    }
+
+    @Test fun `already inset content does not reserve navigation twice`() {
+        assertEquals(0f, MinimalKeyboardFooterLayout.bottomTranslationLimit(1280, 1184, 96), 0f)
+        assertEquals(-48f, MinimalKeyboardFooterLayout.bottomTranslationLimit(1280, 1232, 96), 0f)
+    }
+
+    @Test fun `screen origin does not change bottom clearance`() {
+        assertEquals(-96f, MinimalKeyboardFooterLayout.bottomTranslationLimit(1360, 1360, 96), 0f)
+    }
+
+    @Test fun `no system strip preserves original bottom and gesture strip remains protected`() {
+        assertEquals(0f, MinimalKeyboardFooterLayout.bottomTranslationLimit(1280, 1280, 0), 0f)
+        assertEquals(-64f, MinimalKeyboardFooterLayout.bottomTranslationLimit(1280, 1280, 64), 0f)
+        assertEquals(0f, MinimalKeyboardFooterLayout.bottomTranslationLimit(1280, 1184, 0), 0f)
+        assertEquals(0f, MinimalKeyboardFooterLayout.bottomTranslationLimit(1280, 1280, -1), 0f)
+    }
+
     @Test fun `raised ordinary panel moves icon into unused bottom strip`() {
         assertEquals(96, MinimalKeyboardFooterLayout.handleTranslation(96, 0, 0))
     }
