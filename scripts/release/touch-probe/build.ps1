@@ -8,7 +8,7 @@ $env:PATH="$env:JAVA_HOME/bin;$env:PATH"
 if (Test-Path -LiteralPath $Output) { throw 'Use a fresh output directory' }
 New-Item -ItemType Directory -Path "$Output/classes","$Output/dex" | Out-Null
 $javaSources=Get-ChildItem -LiteralPath $PSScriptRoot -Filter '*.java' | ForEach-Object FullName
-& "$env:JAVA_HOME/bin/javac.exe" -source 8 -target 8 -classpath "$sdk/platforms/android-36/android.jar" -d "$Output/classes" @javaSources
+& "$env:JAVA_HOME/bin/javac.exe" -encoding UTF-8 -source 8 -target 8 -classpath "$sdk/platforms/android-36/android.jar" -d "$Output/classes" @javaSources
 if ($LASTEXITCODE) { throw 'javac failed' }
 & "$env:JAVA_HOME/bin/jar.exe" cf "$Output/probe.jar" -C "$Output/classes" .
 if ($LASTEXITCODE) { throw 'jar failed' }

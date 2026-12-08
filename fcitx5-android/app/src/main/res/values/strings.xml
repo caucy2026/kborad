@@ -377,4 +377,8 @@
     <string name="market_update_later">Later</string>
     <string name="market_update_open_store">Open KEMI Store</string>
     <string name="market_update_store_unavailable">KEMI Store is unavailable or does not support this link. Please check the installed store app.</string>
+    <string name="laptop_language_chinese">ZH ⇄</string>
+    <string name="laptop_language_english">EN ⇄</string>
+    <string name="laptop_language_unknown">— ⇄</string>
+    <string name="laptop_language_switch">Switch Chinese / English</string>
 </resources>

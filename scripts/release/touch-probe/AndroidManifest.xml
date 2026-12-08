@@ -1,6 +1,14 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.newlink.kboardtest.touchprobe">
     <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="32" />
-    <application android:label="KBoard touch regression probe" android:testOnly="true" android:allowBackup="false" />
+    <application android:label="KBoard touch regression probe" android:testOnly="true" android:allowBackup="false">
+        <activity android:name=".LaptopEditorActivity" android:exported="true" android:windowSoftInputMode="stateAlwaysHidden" />
+    </application>
+    <instrumentation android:name="com.newlink.kboardtest.touchprobe.LaptopGestureProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
+    <instrumentation android:name="com.newlink.kboardtest.touchprobe.BlankDragProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
+    <instrumentation android:name="com.newlink.kboardtest.touchprobe.BlankCancelProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
+    <instrumentation android:name="com.newlink.kboardtest.touchprobe.LaptopSnapshotProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
     <instrumentation android:name="com.newlink.kboardtest.touchprobe.TouchProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
     <instrumentation android:name="com.newlink.kboardtest.touchprobe.EndPointProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
+    <instrumentation android:name="com.newlink.kboardtest.touchprobe.SettledDragProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
+    <instrumentation android:name="com.newlink.kboardtest.touchprobe.PrimaryLiftProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
 </manifest>

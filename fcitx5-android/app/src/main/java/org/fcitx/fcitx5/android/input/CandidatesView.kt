@@ -8,6 +8,9 @@ package org.fcitx.fcitx5.android.input
 import android.annotation.SuppressLint
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
+import android.graphics.Color
+import android.view.Gravity
+import android.view.View
 import android.view.ViewGroup
 import android.view.ViewOutlineProvider
 import android.view.ViewTreeObserver.OnGlobalLayoutListener
@@ -56,6 +59,59 @@ class CandidatesView(
 
     private var inputPanel = FcitxEvent.InputPanelEvent.Data()
     private var paged = FcitxEvent.PagedCandidateEvent.Data.Empty
+    private var laptopMode = false
+    private var editorActive = false
+    private var candidatesAllowed = true
+    private var languageName = ""
+    private var hasCursorAnchor = false
+
+    fun beginEditor(allowCandidates: Boolean) {
+        candidatesAllowed = allowCandidates
+        inputPanel = FcitxEvent.InputPanelEvent.Data()
+        paged = FcitxEvent.PagedCandidateEvent.Data.Empty
+        hasCursorAnchor = false
+        visibility = INVISIBLE
+    }
+
+    private val languageBadge = TextView(ctx).apply {
+        id = View.generateViewId()
+        textSize = 16f
+        gravity = Gravity.CENTER
+        minHeight = dp(48)
+        setPadding(dp(12), 0, dp(12), 0)
+        isFocusable = false
+        visibility = GONE
+        setOnClickListener { service.postFcitxJob { toggleIme() } }
+    }
+
+    fun setLaptopMode(active: Boolean, liveEditor: Boolean) {
+        laptopMode = active
+        editorActive = liveEditor
+        if (!liveEditor) {
+            inputPanel = FcitxEvent.InputPanelEvent.Data()
+            paged = FcitxEvent.PagedCandidateEvent.Data.Empty
+            hasCursorAnchor = false
+        }
+        if (active) languageName = fcitx.runImmediately { inputMethodEntryCached }.uniqueName
+        updateUi()
+        requestApplyInsets()
+    }
+
+    private fun updateLanguageBadge() {
+        val chinese = InputLanguagePolicy.isChinese(languageName)
+        val english = languageName == InputLanguagePolicy.ENGLISH_KEYBOARD
+        languageBadge.setText(when {
+            chinese -> R.string.laptop_language_chinese
+            english -> R.string.laptop_language_english
+            else -> R.string.laptop_language_unknown
+        })
+        languageBadge.contentDescription = context.getString(R.string.laptop_language_switch)
+        languageBadge.setTextColor(if (chinese) Color.rgb(24, 82, 151) else theme.keyTextColor)
+        languageBadge.background = GradientDrawable().apply {
+            setColor(if (chinese) Color.rgb(228, 240, 255) else theme.backgroundColor)
+            cornerRadius = dp(20).toFloat()
+        }
+    }
 
     /**
      * horizontal, bottom, top
@@ -105,12 +161,18 @@ class CandidatesView(
     )
 
     override fun onStartHandleFcitxEvent() {
-        val inputPanelData = fcitx.runImmediately { inputPanelCached }
+        languageName = fcitx.runImmediately { inputMethodEntryCached }.uniqueName
+        val inputPanelData = if (!laptopMode) fcitx.runImmediately { inputPanelCached } else inputPanel
         handleFcitxEvent(FcitxEvent.InputPanelEvent(inputPanelData))
     }
 
     override fun handleFcitxEvent(it: FcitxEvent<*>) {
+        if (laptopMode && !editorActive) return
         when (it) {
+            is FcitxEvent.IMChangeEvent -> {
+                languageName = it.data.uniqueName
+                updateUi()
+            }
             is FcitxEvent.InputPanelEvent -> {
                 inputPanel = it.data
                 updateUi()
@@ -131,15 +193,22 @@ class CandidatesView(
     }
 
     private fun updateUi() {
-        preeditUi.update(inputPanel)
+        val badgeVisible = LaptopCandidatePolicy.showBadge(laptopMode, editorActive) && handleEvents
+        val contentVisible = LaptopCandidatePolicy.showContent(laptopMode, editorActive, handleEvents,
+            candidatesAllowed, evaluateVisibility())
+        languageBadge.visibility = if (badgeVisible) VISIBLE else GONE
+        updateLanguageBadge()
+        minWidth = if (badgeVisible && !contentVisible) 0 else dp(windowMinWidth)
+        preeditUi.update(if (contentVisible) inputPanel else FcitxEvent.InputPanelEvent.Data())
         preeditUi.root.visibility = if (preeditUi.visible) VISIBLE else GONE
         candidatesUi.update(
-            paged,
+            if (contentVisible) paged else FcitxEvent.PagedCandidateEvent.Data.Empty,
             orientation,
             highlightFirstCandidate = inputPanel.preedit.isNotEmpty() ||
                 inputPanel.auxUp.isNotEmpty() || inputPanel.auxDown.isNotEmpty()
         )
-        if (evaluateVisibility()) {
+        candidatesUi.root.visibility = if (laptopMode && (!contentVisible || paged.candidates.isEmpty())) GONE else VISIBLE
+        if (badgeVisible || contentVisible) {
             visibility = VISIBLE
         } else {
             // RecyclerView won't update its items when ancestor view is GONE
@@ -154,6 +223,17 @@ class CandidatesView(
             // skip unnecessary updates
             return
         }
+        if (laptopMode) {
+            (parent as? View)?.let {
+                parentSize[0] = it.width.toFloat()
+                parentSize[1] = it.height.toFloat()
+            }
+            if (!hasCursorAnchor) {
+                anchorPosition[0] = 0f
+                anchorPosition[1] = parentSize[1] - bottomInsets
+                anchorPosition[2] = anchorPosition[1]
+            }
+        }
         val (parentWidth, parentHeight) = parentSize
         if (parentWidth <= 0 || parentHeight <= 0) {
             // panic, bail
@@ -166,6 +246,15 @@ class CandidatesView(
         val h: Int = height
         val selfWidth = w.toFloat()
         val selfHeight = h.toFloat()
+        if (laptopMode) {
+            val (x, y) = LaptopCandidatePolicy.position(horizontal, bottom, top, selfWidth,
+                selfHeight, parentWidth, parentHeight, bottomInsets.toFloat())
+            translationX = x
+            translationY = y
+            touchEventReceiverWindow.showAt(x.roundToInt(), y.roundToInt(), w, h)
+            shouldUpdatePosition = false
+            return
+        }
         val tX: Float = if (layoutDirection == LAYOUT_DIRECTION_RTL) {
             val rtlOffset = parentWidth - horizontal
             if (rtlOffset + selfWidth > parentWidth) selfWidth - parentWidth else -rtlOffset
@@ -187,6 +276,7 @@ class CandidatesView(
     }
 
     fun updateCursorAnchor(@Size(4) anchor: FloatArray, @Size(2) parent: FloatArray) {
+        hasCursorAnchor = true
         val (horizontal, bottom, _, top) = anchor
         val (parentWidth, parentHeight) = parent
         anchorPosition[0] = horizontal
@@ -202,6 +292,7 @@ class CandidatesView(
      * Should only be used when [CursorAnchorInfo][android.view.inputmethod.CursorAnchorInfo] is invalid
      */
     fun updateCursorAnchor(@Size(2) parent: FloatArray) {
+        hasCursorAnchor = false
         val (parentWidth, parentHeight) = parent
         val bottom = parentHeight - bottomInsets
         anchorPosition[0] = 0f
@@ -225,8 +316,12 @@ class CandidatesView(
         }
         clipToOutline = true
         outlineProvider = ViewOutlineProvider.BACKGROUND
-        add(preeditUi.root, lParams(wrapContent, wrapContent) {
+        add(languageBadge, lParams(wrapContent, wrapContent) {
             topOfParent()
+            startOfParent()
+        })
+        add(preeditUi.root, lParams(wrapContent, wrapContent) {
+            below(languageBadge)
             startOfParent()
         })
         add(candidatesUi.root, lParams(matchConstraints, wrapContent) {
@@ -241,10 +336,18 @@ class CandidatesView(
     }
 
     override fun onApplyWindowInsets(insets: WindowInsets): WindowInsets {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
+        if (laptopMode || Build.VERSION.SDK_INT >= Build.VERSION_CODES.VANILLA_ICE_CREAM) {
             bottomInsets = getNavBarBottomInset(insets)
         }
         return insets
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val host = parent as? View
+        if (laptopMode && host != null && host.width > 0 && host.height > bottomInsets) {
+            super.onMeasure(MeasureSpec.makeMeasureSpec(host.width, MeasureSpec.AT_MOST),
+                MeasureSpec.makeMeasureSpec(host.height - bottomInsets, MeasureSpec.AT_MOST))
+        } else super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     override fun onAttachedToWindow() {

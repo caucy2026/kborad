@@ -173,9 +173,31 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private var candidatesView: CandidatesView? = null
     private var inputViewGeneration = 0
     private var ownedResourcesReleased = false
+    private var laptopMonitor: LaptopKeyboardMonitor? = null
+    private var candidateEditorVisible = false
+    private var nativeInputBound = false
+
+    private fun onLaptopModeChanged(active: Boolean) {
+        if (ownedResourcesReleased) return
+        candidatesView?.setLaptopMode(active, candidateEditorVisible)
+        inputDeviceMgr.setLaptopMode(active)
+        Log.i("KBoardLaptop", "active=$active editorVisible=$candidateEditorVisible")
+        if (candidateEditorVisible) {
+            if (inputDeviceMgr.isVirtualKeyboard) {
+                currentInputEditorInfo?.let { inputView?.startInput(it, capabilityFlags, true) }
+            } else {
+                updateDecorLocation()
+                candidatesView?.updateCursorAnchor(contentSize)
+                currentInputConnection?.monitorCursorAnchor()
+            }
+            decorView.requestLayout()
+        }
+    }
 
     private val navbarMgr = NavigationBarManager()
     private val inputDeviceMgr = InputDeviceManager { isVirtualKeyboard ->
+        if (!LaptopKeyboardPolicy.canUpdateEngine(nativeInputBound, candidateEditorVisible,
+                KBoardOverlaySession.isPhysicalOverlayActive)) return@InputDeviceManager
         postFcitxJob {
             setCandidatePagingMode(if (isVirtualKeyboard) 0 else 1)
         }
@@ -254,12 +276,15 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private fun replaceCandidateView(theme: Theme): CandidatesView {
         val newCandidatesView = CandidatesView(this, fcitx, theme)
+        newCandidatesView.beginEditor(!capabilityFlags.has(CapabilityFlag.Password) &&
+            !capabilityFlags.has(CapabilityFlag.Disable))
         // replace CandidatesView manually
         contentView.removeView(candidatesView)
         // put CandidatesView directly under content view
         contentView.addView(newCandidatesView)
         inputDeviceMgr.setCandidatesView(newCandidatesView)
         candidatesView = newCandidatesView
+        newCandidatesView.setLaptopMode(inputDeviceMgr.laptopMode, candidateEditorVisible)
         return newCandidatesView
     }
 
@@ -346,6 +371,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         decorViewRef = window.window!!.decorView
         contentViewRef = decorView.findViewById(android.R.id.content)
         lastKnownConfig = resources.configuration
+        laptopMonitor = LaptopKeyboardMonitor(this, ::onLaptopModeChanged)
         Log.i(IME_LIFECYCLE_TAG, "created service instance=${System.identityHashCode(this)}")
         KBoardOverlayService.onImeGenerationAvailable(this)
     }
@@ -368,6 +394,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private fun releaseOwnedResources(reason: String) {
         if (ownedResourcesReleased) return
+        laptopMonitor?.close()
+        laptopMonitor = null
         removeFloatingOutsideObserver()
         retireImeWindow()
         ownedResourcesReleased = true
@@ -1140,7 +1168,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private lateinit var lastKnownConfig: Configuration
 
     override fun onConfigurationChanged(newConfig: Configuration) {
-        postFcitxJob { reset() }
+        val wasLaptop = inputDeviceMgr.laptopMode
+        laptopMonitor?.refresh()
         /**
          * skip keyboard|keyboardHidden changes, because we have [inputDeviceMgr]
          * skip uiMode (system light/dark mode) changes, because we have [onThemeChangeListener]
@@ -1153,6 +1182,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 ActivityInfo.CONFIG_KEYBOARD_HIDDEN or
                 ActivityInfo.CONFIG_UI_MODE
         val diff = lastKnownConfig.diff(newConfig)
+        val hardwareMask = ActivityInfo.CONFIG_KEYBOARD or ActivityInfo.CONFIG_KEYBOARD_HIDDEN or
+            ActivityInfo.CONFIG_NAVIGATION
+        if (LaptopKeyboardPolicy.shouldResetForConfiguration(
+                wasLaptop || inputDeviceMgr.laptopMode, diff, hardwareMask)) postFcitxJob { reset() }
         Timber.d("onConfigurationChanged diff=$diff")
         /**
          * perform `super.onConfigurationChanged` only when `newConfig` diff fall outside "skipped" flags
@@ -1311,7 +1344,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private fun syncFloatingOutsideObserver() {
         val imeWindow = window.window ?: return
         val enabled = !ownedResourcesReleased && isInputViewShown &&
-            inputView?.usesFloatingImeInsets == true && !KBoardOverlaySession.isPhysicalOverlayActive
+            !inputDeviceMgr.laptopMode && inputView?.usesFloatingImeInsets == true && !KBoardOverlaySession.isPhysicalOverlayActive
         if (!enabled) {
             removeFloatingOutsideObserver()
             return
@@ -1354,6 +1387,14 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onComputeInsets(outInsets: Insets) {
         syncFloatingOutsideObserver()
+        if (inputDeviceMgr.laptopMode) {
+            // The panel remains allocated but hidden. It must not leave a stale touch region.
+            outInsets.contentTopInsets = decorView.height
+            outInsets.visibleTopInsets = decorView.height
+            outInsets.touchableInsets = Insets.TOUCHABLE_INSETS_REGION
+            outInsets.touchableRegion.setEmpty()
+            return
+        }
         inputView?.ordinaryFloatingTouchableRegion()?.let { region ->
             outInsets.contentTopInsets = decorView.height
             outInsets.visibleTopInsets = decorView.height
@@ -1518,6 +1559,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
+        laptopMonitor?.refresh()
         // PAD firmware represents the physical mouse right button as BACK.
         // Leave both edges to the focused application, including when IME is hidden.
         if (keyCode == KeyEvent.KEYCODE_BACK && isMouseBackEvent(event)) return false
@@ -1604,6 +1646,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             // ensure InputContext has been created before focusing it
             activate(uid, pkgName)
         }
+        nativeInputBound = true
         if (firstBindInput) {
             firstBindInput = false
             // only use input method from subtype for the first `onBindInput`, because
@@ -1649,6 +1692,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
         super.onStartInput(attribute, restarting)
+        laptopMonitor?.refresh()
         floatingOutsideObserver?.restartSession()
         if (!KBoardOverlaySession.isOverlayEditor(attribute)) {
             window.window?.decorView?.display?.displayId?.let(
@@ -1663,6 +1707,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         resetComposingState()
         val flags = CapabilityFlags.fromEditorInfo(attribute)
         capabilityFlags = flags
+        candidatesView?.beginEditor(
+            !flags.has(CapabilityFlag.Password) && !flags.has(CapabilityFlag.Disable))
         // EditorInfo may change between onStartInput and onStartInputView
         inputDeviceMgr.notifyOnStartInput(attribute)
         Timber.d("onStartInput: initialSel=${selection.current}, restarting=$restarting")
@@ -1728,6 +1774,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         Timber.d("onStartInputView: restarting=$restarting")
+        candidateEditorVisible = !info.isTypeNull()
+        laptopMonitor?.refresh()
+        candidatesView?.setLaptopMode(inputDeviceMgr.laptopMode, candidateEditorVisible)
         inputView?.requestCurrentDisplayInsets("start_input_view")
         postFcitxJob {
             focus(true)
@@ -2032,6 +2081,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        candidateEditorVisible = false
+        candidatesView?.setLaptopMode(inputDeviceMgr.laptopMode, false)
         removeFloatingOutsideObserver()
         cancelPendingShow()
         Timber.d("onFinishInputView: finishingInput=$finishingInput")
@@ -2053,6 +2104,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        candidateEditorVisible = false
+        candidatesView?.setLaptopMode(inputDeviceMgr.laptopMode, false)
         removeFloatingOutsideObserver()
         super.onFinishInput()
         Timber.d("onFinishInput")
@@ -2068,6 +2121,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onUnbindInput() {
+        nativeInputBound = false
         removeFloatingOutsideObserver()
         // InputMethodService clears currentInputBinding during super.onUnbindInput(). Capture
         // the editor uid first so the native context is always deactivated for this session.

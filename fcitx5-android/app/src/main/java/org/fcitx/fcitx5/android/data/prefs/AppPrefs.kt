@@ -146,7 +146,7 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val expandToolbarByDefault =
             switch(R.string.expand_toolbar_by_default, "expand_toolbar_by_default", true)
         val floatingKeyboard = ManagedPreference.PBool(
-            sharedPreferences, "floating_keyboard", true
+            sharedPreferences, "floating_keyboard", false
         ).also { it.register() }
         val floatingKeyboardWidthPercent = ManagedPreference.PInt(
             sharedPreferences, "floating_keyboard_width_percent", 42

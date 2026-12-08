@@ -17,6 +17,14 @@ class InputDeviceManager(private val onChange: (Boolean) -> Unit) {
 
     private var inputView: InputView? = null
     private var candidatesView: CandidatesView? = null
+    private val laptopPolicy = LaptopKeyboardPolicy()
+    var laptopMode = false
+        private set
+
+    fun setLaptopMode(active: Boolean) {
+        laptopMode = active
+        isVirtualKeyboard = laptopPolicy.update(active, isVirtualKeyboard)
+    }
 
     private fun setupInputViewEvents(isVirtual: Boolean) {
         val iv = inputView ?: return
@@ -82,7 +90,7 @@ class InputDeviceManager(private val onChange: (Boolean) -> Unit) {
     fun evaluateOnStartInputView(info: EditorInfo, service: FcitxInputMethodService): Boolean {
         startedInputView = true
         isNullInputType = info.isTypeNull()
-        isVirtualKeyboard = when (candidatesViewMode) {
+        isVirtualKeyboard = if (laptopMode) false else when (candidatesViewMode) {
             FloatingCandidatesMode.SystemDefault -> service.superEvaluateInputViewShown()
             FloatingCandidatesMode.InputDevice -> isVirtualKeyboard
             FloatingCandidatesMode.Disabled -> true
@@ -114,7 +122,7 @@ class InputDeviceManager(private val onChange: (Boolean) -> Unit) {
     }
 
     private fun evaluateOnKeyDownInner(service: FcitxInputMethodService) {
-        isVirtualKeyboard = when (candidatesViewMode) {
+        isVirtualKeyboard = if (laptopMode) false else when (candidatesViewMode) {
             FloatingCandidatesMode.SystemDefault -> service.superEvaluateInputViewShown()
             FloatingCandidatesMode.InputDevice -> false
             FloatingCandidatesMode.Disabled -> true
@@ -123,7 +131,7 @@ class InputDeviceManager(private val onChange: (Boolean) -> Unit) {
 
     fun evaluateOnViewClicked(service: FcitxInputMethodService) {
         if (!startedInputView) return
-        isVirtualKeyboard = when (candidatesViewMode) {
+        isVirtualKeyboard = if (laptopMode) false else when (candidatesViewMode) {
             FloatingCandidatesMode.SystemDefault -> service.superEvaluateInputViewShown()
             else -> true
         }
@@ -131,7 +139,7 @@ class InputDeviceManager(private val onChange: (Boolean) -> Unit) {
 
     fun evaluateOnUpdateEditorToolType(toolType: Int, service: FcitxInputMethodService) {
         if (!startedInputView) return
-        isVirtualKeyboard = when (candidatesViewMode) {
+        isVirtualKeyboard = if (laptopMode) false else when (candidatesViewMode) {
             FloatingCandidatesMode.SystemDefault -> service.superEvaluateInputViewShown()
             FloatingCandidatesMode.InputDevice ->
                 // switch to virtual keyboard on touch screen events, otherwise preserve current mode

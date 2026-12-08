@@ -1,0 +1,6 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.newlink.kboardtest.laptopeditor">
+    <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="32" />
+    <application android:label="KBoard local laptop test" android:testOnly="true" android:allowBackup="false">
+        <activity android:name="com.newlink.kboardtest.touchprobe.LaptopEditorActivity" android:exported="true" android:windowSoftInputMode="stateAlwaysHidden" />
+    </application>
+</manifest>
