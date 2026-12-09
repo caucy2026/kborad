@@ -1,6 +1,6 @@
 # KBoard 1.4.18 正式候选
 
-状态：准备构建，尚未预发布或正式上架；所有新包验收初始为未执行。
+状态：候选构建、129项JVM单测、Release lint、平台签名及APK身份门禁已通过；尚未预发布或正式上架，真机门禁未执行。
 
 ## 本次授权
 
@@ -30,4 +30,21 @@
 
 ## 构建身份及结果
 
-源码commit、APK哈希/大小、签名、构建与真机结果在生成后补记；此文件不预填PASS。
+源码commit：`2cfc90d8b007cc935b29e3d09ab98018ee147a13`（已推送main）。
+
+- 构建：221隔离目录`/home/richard/kboard-build-156-20261202/work/release-1.4.18-20261206`，复用已批准工具链；无功能源码构建后差异。
+- 构建结果：`BUILD SUCCESSFUL in 7m 25s`；129项JVM单测通过，Release lint成功。
+- 冻结APK：`release-output/1.4.18-20261206/kboard.apk`；versionName=1.4.18，versionCode=353，45,854,612字节。
+- SHA-256：`f61d5449160102b2f208f3761d74a38dd9d151b4fea7300f65fe87e9860cc267`。
+- 签名证书SHA-256：`c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`；v1/v2/v3通过。
+- APK门禁：arm64-v8a、非debuggable、`android.uid.system`、必需权限、MO文件格式通过。
+- 原始构建证据：`diagnostics/release-1.4.18-20261206/build-01.log`、`build-evidence.tar.gz`、`build-bootstrap-diff.patch`；包身份/签名报告在冻结APK同目录。
+- 新候选真机结果仍为未执行；上次工程包结果不计入本次通过数量。
+
+## 预发布前核查（2026-12-06）
+
+- Release lint原始XML复核：0错误、161警告；包含日志规范、未使用资源、触摸可访问性和内部状态栏资源等警告，不宣称零警告。
+- 从公开CDN下载1.4.12/293，SHA-256为`cfd05aa5383852482f0472e0a4e84ed4a7fdf3f1290a3b5f92cd848dac4efafd`；签名证书、包名、system UID、arm64和权限清单与候选一致。此静态比较不替代真机覆盖升级。
+- 目标PAD的商城为2.9.59/201，当前KBoard为1.4.16/333，主IME和中继IME均已启用；设置APP显示旧1.4.17预发布提示，确认当前账号可读预发布信息，没有安装旧草稿。
+- 商城线上仍1.4.12/293，待审为旧1.4.17/343，其说明错误标为1.4.16；已打开新版本编辑表单，尚未上传或提交1.4.18。拟定说明已在对话请求确认。
+- UIAutomator首次抓取因无法进入idle而失败，保留该结果；截图可用。该观察失败不是产品通过证据。

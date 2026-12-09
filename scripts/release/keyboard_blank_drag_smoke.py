@@ -3,9 +3,25 @@ import argparse
 import json
 import re
 import time
+import io
 from pathlib import Path
 from PIL import Image
 from keyboard_laptop_stress import Runner
+from keyboard_toolbar_probe import toolbar_expanded
+
+
+def stress_start_offset(rect):
+    """Center the fixture before +/-40px x, +/-20px y probes (D0 1920x1280).
+
+    A preceding lifecycle test may leave the panel at the top boundary. A
+    fixed upward move would then test clamping, not free dragging.
+    """
+    l,t,rr,b=rect
+    dx=960-(l+rr)//2;dy=600-(t+b)//2
+    positioned=(l+dx,t+dy,rr+dx,b+dy)
+    assert positioned[0]>=40 and positioned[2]<=1880
+    assert positioned[1]>=100 and positioned[3]<=1108
+    return dx,dy
 
 
 class BlankRunner(Runner):
@@ -43,11 +59,31 @@ class BlankRunner(Runner):
         if current=='minimal':
             l,t,rr,b=self.rect();self.tap(0,l+64,t+160)
         elif current=='floating':
+            self.ensure_toolbar()
             l,t,rr,b=self.rect();self.tap(0,l+330,t+48)
         self.await_kind('normal')
         if mode!='normal':
+            self.ensure_toolbar()
             self.tap(0,1128 if mode=='floating' else 1358,587)
         self.await_kind(mode)
+
+    def ensure_toolbar(self):
+        # A fresh clipboard suggestion legitimately replaces the mode buttons.
+        # Never touch its contents or clear the clipboard. Observe only the
+        # left menu chevron, open once when collapsed, then verify before action.
+        def observe():
+            rect=self.rect()
+            raw=self.adb('exec-out','screencap','-p','-d',0,binary=True)
+            return rect,toolbar_expanded(Image.open(io.BytesIO(raw)),rect)
+        rect,expanded=observe()
+        if not expanded:
+            x,y=rect[0]+48,rect[1]+48
+            self.adb('shell','input','-d',0,'swipe',x,y,x,y,90)
+            deadline=time.monotonic()+3
+            while not observe()[1]:
+                if time.monotonic()>deadline:raise RuntimeError('Toolbar did not expand; no mode-button injection')
+                time.sleep(.1)
+            self.event('toolbar_precondition_restored')
 
     @staticmethod
     def delta(before, after, dx, dy):
@@ -93,9 +129,12 @@ class BlankRunner(Runner):
         for mode in ('minimal','floating'):
             self.select(mode)
             l,t,rr,b=self.rect()
-            # Move upward using the original handle, leaving room away from docking limits.
+            # Center using the original handle; do not inherit the previous
+            # suite's edge position and accidentally assert beyond OS bounds.
             x,y=(rr-56,t+48) if mode=='minimal' else ((l+rr)/2,b-48)
-            self.drag(x,y,0,-120)
+            origin=(l,t,rr,b);dx,dy=stress_start_offset(origin)
+            self.drag(x,y,dx,dy)
+            self.delta(origin,self.rect(),dx,dy)
             self.snapshot(mode+'-positioned')
             l,t,rr,b=self.rect()
             self.blue_probe(mode+'-blank',rr-40,b-38,40,-20)

@@ -7,6 +7,8 @@
     <instrumentation android:name="com.newlink.kboardtest.touchprobe.BlankDragProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
     <instrumentation android:name="com.newlink.kboardtest.touchprobe.BlankCancelProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
     <instrumentation android:name="com.newlink.kboardtest.touchprobe.LaptopSnapshotProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
+    <instrumentation android:name="com.newlink.kboardtest.touchprobe.MultiDisplaySnapshotProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
+    <instrumentation android:name="com.newlink.kboardtest.touchprobe.SampledDragProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
     <instrumentation android:name="com.newlink.kboardtest.touchprobe.TouchProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
     <instrumentation android:name="com.newlink.kboardtest.touchprobe.EndPointProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />
     <instrumentation android:name="com.newlink.kboardtest.touchprobe.SettledDragProbe" android:targetPackage="com.newlink.kboardtest.touchprobe" />

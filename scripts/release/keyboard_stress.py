@@ -76,6 +76,14 @@ def assert_delta(before, after, expected, tolerance=4):
     if any(abs(a-e)>tolerance for a,e in zip(actual,expected)):
         raise AssertionError(f'Position mismatch: expected {expected}, actual {actual}')
 
+def assert_stress_room(rect):
+    """Require space for all four fixed stress directions before any injection."""
+    left, top, right, bottom = rect
+    # Use a conservative interior inside the independently calibrated D0 viewport.
+    # Boundary clamping has its own probe; it is not a failed 100px/80px free drag.
+    if left-100 < 8 or right+100 > 1912 or top-80 < 96 or bottom+80 > 1184:
+        raise ObservationError(f'Insufficient room for fixed stress directions: {rect}; reposition before testing')
+
 
 def write_json(path,value):
     path=Path(path); path.parent.mkdir(parents=True,exist_ok=True)
@@ -84,6 +92,13 @@ def write_json(path,value):
 
 class Runner:
     def __init__(self,args):
+        override = os.environ.get('KBOARD_ADB_SERIAL', '')
+        if override:
+            original = re.fullmatch(r'([0-9.]+):(\d+)', args.serial)
+            target = re.fullmatch(r'([0-9.]+):(\d+)', override)
+            if not original or not target or original[1] != target[1] or not 1 <= int(target[2]) <= 65535:
+                raise ObservationError('ADB override must select a valid port on the same authorized device')
+            args.serial = override
         self.args=args; self.out=Path(args.output).resolve()
         self.out.mkdir(parents=True,exist_ok=False)
         self.adb=[args.adb,'-s',args.serial]
@@ -209,7 +224,14 @@ class Runner:
             raise ObservationError('Default IME mismatch')
         self.pid=self.run('shell','pidof',PKG)
         self.log_start=self.run('shell','date','+%m-%d_%H:%M:%S.000').replace('_',' ')
-        write_json(self.out/'identity.json',{'fingerprint':fp,'package':package,'sha256':installed,'pid':self.pid,'source_base':'9366c60abf416a005792a7e9957e3b44ead879e4','source_dirty':True,'log_start':self.log_start,'automation_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()})
+        source={'source_revision':None,'source_identity':'not_supplied'}
+        record=os.environ.get('KBOARD_CANDIDATE_JSON')
+        if record:
+            candidate=json.loads(Path(record).read_text(encoding='utf-8'))
+            if candidate.get('sha256')!=installed or candidate.get('package')!=PKG or not re.fullmatch(r'[0-9a-f]{40}',candidate.get('commit','')):
+                raise ObservationError('Candidate record does not match installed artifact/source identity')
+            source={'source_revision':candidate['commit'],'source_identity':'candidate_record'}
+        write_json(self.out/'identity.json',{'serial':self.args.serial,'fingerprint':fp,'package':package,'sha256':installed,'pid':self.pid,**source,'log_start':self.log_start,'automation_sha256':hashlib.sha256(Path(__file__).read_bytes()).hexdigest()})
         self.event('identity_verified',sha256=installed,pid=self.pid)
 
     def round(self,n):
@@ -217,6 +239,7 @@ class Runner:
         dx,dy=[(100,0),(-100,0),(0,-80),(0,80)][(n-1)%4]
         for mode in ('minimal','floating'):
             before=initial if mode=='minimal' else self.switch(mode)
+            assert_stress_room(before['rect'])
             origin=self.mode_origins.setdefault(mode,before['center'])
             assert_delta(origin,before['center'],(0,0))
             after=self.drag(mode,'icon',dx,dy,before=before)

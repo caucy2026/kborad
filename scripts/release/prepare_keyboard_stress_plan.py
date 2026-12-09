@@ -17,13 +17,16 @@ def main():
     p.add_argument('--rounds',type=int,default=100)
     p.add_argument('--run-name',default='stress-100-01')
     p.add_argument('--plan-name',default='stress-phase-plan.json')
+    p.add_argument('--positive-dir',default='calibration-positive-03')
+    p.add_argument('--negative-dir',default='negative-control-01')
+    p.add_argument('--restored-dir',default='restored-control-01')
     a=p.parse_args(); root=a.run_root.resolve()
     full=json.loads((root/'generated/test-plan.json').read_text(encoding='utf-8'))
     script=Path(__file__).with_name('keyboard_stress.py').resolve()
     automation_sha=hashlib.sha256(script.read_bytes()).hexdigest()
     candidate_sha=full['platforms'][0]['sha256']
     proofs={}
-    for label,directory,want in [('positive','calibration-positive-03','pass'),('negative_control','negative-control-01','fail'),('restored','restored-control-01','pass')]:
+    for label,directory,want in [('positive',a.positive_dir,'pass'),('negative_control',a.negative_dir,'fail'),('restored',a.restored_dir,'pass')]:
         path=root/directory/'result.json'
         proof=json.loads(path.read_text(encoding='utf-8'))
         identity=json.loads((path.parent/'identity.json').read_text(encoding='utf-8'))

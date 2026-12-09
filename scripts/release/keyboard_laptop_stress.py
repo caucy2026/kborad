@@ -87,28 +87,42 @@ class Runner:
         return '' if value=='Laptop test input' else value
     def focus(self):
         self.adb('shell','input','keyevent','KEYCODE_WAKEUP')
-        self.adb('shell','am','start','--display','0','-n',EDITOR)
+        self.adb('shell','am','start','-W','--display','0','-n',EDITOR)
         # HID detach recreates this ordinary Activity. Do not sample the old
         # window's shown state then skip the click needed by the new window.
         # Wait for the receiving window/IME state to settle, never retry a
         # failed product assertion or silently issue multiple show requests.
-        deadline=time.monotonic()+5
-        earliest=time.monotonic()+1
-        previous=None;stable=0
+        deadline=time.monotonic()+8
+        previous=None;stable_since=time.monotonic()
         while True:
             im=self.adb('shell','dumpsys','input_method')
             state=tuple(line.strip() for line in im.splitlines() if
-                        'mCurFocusedWindow=' in line or 'mInputShown=' in line or
+                        'mCurFocusedWindow=' in line or 'mCurClient=' in line or 'mInputShown=' in line or
                         'mWindowVisible=' in line)
-            stable=stable+1 if state==previous else 0
+            if state!=previous: stable_since=time.monotonic()
             previous=state
-            if time.monotonic()>=earliest and stable>=2: break
+            # Two rapid reads previously accepted a hidden state just before
+            # Android's pending auto-show. The following outside-panel tap
+            # then correctly HID the keyboard. Require an attached IME client
+            # and a real quiet interval, including delayed show transitions.
+            client_ready='mCurClient=ClientState{' in im and 'client=ClientState{' in im
+            if client_ready and time.monotonic()-stable_since>=1.5: break
             assert time.monotonic()<deadline, 'Receiving editor did not settle after mode transition'
             time.sleep(.2)
         self.event('focus_ready',state=state)
+        # Re-read immediately before dispatch, never act on the sampled state
+        # from before mode/property checks or other slow diagnostic commands.
+        laptop=self.mode()=='1'
+        im=self.adb('shell','dumpsys','input_method')
         if 'mInputShown=true' not in im or 'mWindowVisible=true' not in im:
             self.tap(0,250,350)
-        time.sleep(.4)
+        if not laptop:
+            deadline=time.monotonic()+5
+            while True:
+                im=self.adb('shell','dumpsys','input_method')
+                if 'mInputShown=true' in im and 'mWindowVisible=true' in im: break
+                assert time.monotonic()<deadline, 'Soft keyboard did not appear after editor focus'
+                time.sleep(.2)
     def assert_laptop(self,label):
         nodes,im=self.snapshot(label)
         assert self.mode()=='1'

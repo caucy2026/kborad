@@ -5,12 +5,22 @@ from pathlib import Path
 import keyboard_stress as ks
 from keyboard_key_regression import search_text
 
+def free_padding_dx(rect):
+    # Runner.observe rejects any resolution other than the calibrated 1920x1280 D0.
+    left, _, right, _ = rect
+    if 0 <= left-60 and right <= 1920: return -60
+    if 0 <= left and right+60 <= 1920: return 60
+    raise ks.ObservationError('No verified horizontal room for a 60px free drag')
+
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('--output',required=True); p.add_argument('--sha256',default=ks.EXPECTED_SHA)
     p.add_argument('--case',choices=['multi','bottom','endpoint','cancel','padding'],required=True)
     p.add_argument('--mode',choices=['minimal','floating'],default='floating')
+    p.add_argument('--negative-control',action='store_true',help='Skip endpoint/cancel injection; the real-position assertion must fail')
     args=p.parse_args(); args.adb='C:/Users/86186/adb3/adb.exe'; args.serial='172.21.16.156:5555'
+    if args.negative_control and args.case not in ('endpoint','cancel'):
+        p.error('Controlled missing injection is limited to endpoint/cancel cases')
     mode=args.mode
     r=ks.Runner(args); r.identity()
     r.event('probe_script_identity',sha256=hashlib.sha256(Path(__file__).read_bytes()).hexdigest(),case=args.case,mode=mode)
@@ -21,19 +31,23 @@ def main():
         if mode=='minimal': points += [('header',l+48,t+48),('between-keys',l+128,t+160)]
         for label,px,py in points:
             current=r.stable(mode)
-            r.run('shell','input','swipe',int(px),int(py),int(px-60),int(py),350)
+            dx=free_padding_dx(current['rect'])
+            r.run('shell','input','swipe',int(px),int(py),int(px+dx),int(py),350)
             after=r.stable(mode);r.observe(mode,save=True)
-            r.event('padding',area=label,before=current,after=after)
-            ks.assert_delta(current['center'],after['center'],(-60,0))
-            restored=r.drag(mode,'icon',60,0,before=after)
+            r.event('padding',area=label,before=current,after=after,command_dx=dx)
+            ks.assert_delta(current['center'],after['center'],(dx,0))
+            restored=r.drag(mode,'icon',-dx,0,before=after)
             ks.assert_delta(before['center'],restored['center'],(0,0))
     elif args.case in ('endpoint','cancel'):
-        output=r.run('shell','am','instrument','-w','-e','x',x,'-e','y',y,
-            '-e','dx',100,'-e','dy',0,'-e','cancel',str(args.case=='cancel').lower(),
-            'com.newlink.kboardtest.touchprobe/com.newlink.kboardtest.touchprobe.EndPointProbe')
-        (r.out/'injection.txt').write_text(output,encoding='utf-8')
-        if 'result=balanced-stream-complete' not in output or 'INSTRUMENTATION_CODE: 0' not in output:
-            raise ks.ObservationError('Balanced end-point injection not proved')
+        if args.negative_control:
+            r.event('negative_control',action='skip-endpoint-injection',case=args.case)
+        else:
+            output=r.run('shell','am','instrument','-w','-e','x',x,'-e','y',y,
+                '-e','dx',100,'-e','dy',0,'-e','cancel',str(args.case=='cancel').lower(),
+                'com.newlink.kboardtest.touchprobe/com.newlink.kboardtest.touchprobe.EndPointProbe')
+            (r.out/'injection.txt').write_text(output,encoding='utf-8')
+            if 'result=balanced-stream-complete' not in output or 'INSTRUMENTATION_CODE: 0' not in output:
+                raise ks.ObservationError('Balanced end-point injection not proved')
         after=r.stable(mode); r.observe(mode,save=True)
         r.event(args.case,before=before,after=after)
         distance=50 if args.case=='cancel' else 100

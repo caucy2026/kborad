@@ -1,5 +1,11 @@
 # fcitx5-android 移植到 V900 平板计划
 
+## 2026-12-05 工程测试构建补充
+
+- 在已批准的221独立副本 `work/minimal-reset-20261205-01` 构建未提交的最小改动测试包；`test-apk-02.log`记录单测/lint/Release打包成功，不走正式候选的干净提交/升版流程。主版本不变，用独立文件名与源码哈希清单标识工程包。
+- 独立复制源码采用各嵌套库自己的`.git`目录，父配置可能未登记submodule URL，此时`git submodule status`显示`-`不能直接判定磁盘缺源码。先比较每个实际HEAD与父仓库gitlink，并递归核对yoga/kenlm；不因表面状态自动下载、重置或替换库。宿主旧Git不支持`branch --show-current`，使用隔离rootfs中的Git或只读`symbolic-ref --short HEAD`。
+- 构建前把本任务目录中的继承旧APK输出留存到`inherited-release-output`，本次生成新的unsigned再在Windows本机平台签名。签名凭证保持仓库外，仅通过apksigner的file参数使用；156安装后回读哈希一致，默认输入法及数据保留。脚本在`diagnostics/minimal-reset-20261205/`，交付记录见cl.md。
+
 ## 近期构建补充：2026-12-02（221 服务器）
 
 - 用户明确指定 221 构建；验证目录 `/home/richard/kboard-build-156-20261202`，源码 `work/source`、SDK `work/android-sdk`、Gradle `work/tools/gradle-9.4.1`、缓存 `work/gradle-cache`。宿主 Ubuntu18.04 的 glibc2.27 不满足所用 JDK，复制已有 Ubuntu22 rootfs 到独立目录，以 `sudo -n unshare --mount --propagation private bash .../run-isolated.sh build` 在私有挂载空间构建，不替换宿主工具链。远端无签名私钥；下载 unsigned APK 后 Windows 本机平台签名。
@@ -664,6 +670,15 @@ KBoard 不再为跨屏键盘创建 VirtualDisplay 或 Relay Activity。KEMI 通�
 7. 测试轮数、失败轮次、首个失败操作序列、FATAL/ANR/WindowLeaked/输入超时过滤结果，以及测试前后 PSS/CPU/GPU/绘制帧率。
 
 完整回归编号、触发步骤、预期、失败判据和源码映射见根目录 `cl.md` 的“2026-09-18：当日物理屏键盘改造总结、架构边界与风险追踪”。
+
+### Windows长时验收的ADB隔离（2026-12-03）
+
+- 156验收期间主机`adb.log`在22:31:10记录Openscreen mDNS的`dns_data_graph.cc:331`内部断言，主机ADB退出；PAD的boot_id、KBoard PID及APK哈希保持。先区分主机连接中断与设备产品崩溃，不以重新连接成功替代被中断用例的完整通过。
+- 不要全局`kill-server`或终止所有adb进程。先检查目标本机端口未被其他任务占用，再为本任务启动独立实例。本次已验证使用既有`C:/Users/86186/adb3/adb.exe`和localhost:5041，不安装新工具、不改设备认证或安全策略。
+- 仅设置当前PowerShell进程环境：`ADB_MDNS=0`、`ADB_USB=0`、`ADB_EMU=0`；用`adb -P 5041 start-server`启动，后续客户显式使用`ADB_SERVER_SOCKET=tcp:localhost:5041`，再`adb connect 172.21.16.156:5555`。不要写成永久用户/机器环境，也不要假设另一个终端继承了这些值。`tcp:127.0.0.1:5041`在本版客户端自动启动路径被视为远端，应使用已验证的localhost写法。
+- `adb mdns check`报告`mdns discovery disabled`是该隔离实例的预期状态；显式IP连接仍应成功。核对`devices -l`只含本次目标，且默认5037和其他设备未受影响。关闭自动发现是环境规避，不是修复上游mDNS库。
+- 收尾先核对本任务创建的端口/PID归属，再只关闭该独立实例；不能把历史PID或端口当作永久归属。失败原始文件保留，新的校准/正式用例使用新目录和完整计数，不拼接中断轮次。
+- 实现依据：[AOSP主机初始化环境开关](https://android.googlesource.com/platform/packages/modules/adb/+/45c08c5130b7f5f8787c0c226e72eb0d3a7f7f45/client/main.cpp)、[ADB客户socket选择](https://android.googlesource.com/platform/packages/modules/adb/+/1bacec0a271e494d149d5e46f745b04a3c5c7a19/client/commandline.cpp)。
 
 ### system UID 升级链检查
 
