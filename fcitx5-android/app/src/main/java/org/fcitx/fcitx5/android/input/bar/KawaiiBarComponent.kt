@@ -81,6 +81,7 @@ import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.AppUtil
 import org.fcitx.fcitx5.android.input.voice.IflytekAsrClient
 import org.fcitx.fcitx5.android.input.voice.VoicePermissionActivity
+import org.fcitx.fcitx5.android.input.voice.VoiceInputChecks
 import org.fcitx.fcitx5.android.input.voice.VoiceOutputRoutePolicy
 import org.fcitx.fcitx5.android.input.overlay.KBoardOverlaySession
 import org.mechdancer.dependency.DynamicScope
@@ -623,6 +624,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     private fun hideVoiceFeedback() {
+        service.releaseVoiceInput(this)
         if (minimalKeyboardMode) {
             inputView.showMinimalVoiceTranscript(null)
         } else if (desktopKeyboardMode) {
@@ -634,6 +636,17 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     private var voicePressActive = false
+
+    private fun cancelOwnedVoiceInput() {
+        voicePressActive = false
+        voiceStartJob?.cancel()
+        voiceCommitJob?.cancel()
+        voiceStartJob = null
+        voiceCommitJob = null
+        if (asrClientDelegate.isInitialized()) asrClient.cancel()
+        cancelVoiceEditorPreview()
+        hideVoiceFeedback()
+    }
 
     private val voiceInputGestureCallback = CustomGestureView.OnGestureListener { _, event ->
         Timber.i(
@@ -668,6 +681,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     }
                     voiceCommitJob?.cancel()
                     voiceCommitJob = null
+                    service.claimVoiceInput(this, ::cancelOwnedVoiceInput)
                     voiceStartJob?.cancel()
                     voiceStartJob = null
                     if (asrClient.state != IflytekAsrClient.State.Idle) {
@@ -738,41 +752,11 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     private fun localizeVoiceError(message: String): String {
-        val lower = message.lowercase()
-        return when {
-            lower == "no speech detected" ->
-                context.getString(R.string.voice_input_no_speech)
-            lower.contains("cleartext") || lower.contains("network security policy") ->
-                context.getString(R.string.voice_input_error_network_policy)
-            lower.contains("eai_nodata") || lower.contains("failed to connect") ||
-                lower.contains("unable to resolve host") || lower.contains("timeout") ->
-                context.getString(R.string.voice_input_network_unavailable)
-            lower.contains("internet") && lower.contains("permission") ->
-                context.getString(R.string.voice_input_error_internet_permission)
-            lower.contains("iflytek_params") ->
-                context.getString(R.string.voice_input_error_missing_params)
-            lower.contains("microphone") || lower.contains("audio") ->
-                context.getString(R.string.voice_input_error_microphone)
-            else -> context.getString(R.string.voice_input_error, message)
-        }
+        return VoiceInputChecks.error(context, message)
     }
 
     private fun isNetworkAvailableForVoice(): Boolean {
-        return runCatching {
-            val manager = context.getSystemService(ConnectivityManager::class.java) ?: return false
-            val network = manager.activeNetwork ?: return false
-            val caps = manager.getNetworkCapabilities(network) ?: return false
-            // Some device networks can reach ASR without Android's VALIDATED probe succeeding.
-            // Let the ASR connection report actual reachability instead of disabling voice UI.
-            caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                (caps.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) ||
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_CELLULAR) ||
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_ETHERNET) ||
-                    caps.hasTransport(NetworkCapabilities.TRANSPORT_VPN))
-        }.getOrElse {
-            Timber.w(it, "Failed to read network state for voice check")
-            false
-        }
+        return VoiceInputChecks.networkAvailable(context)
     }
 
     private val idleUi: IdleUi by lazy {
@@ -972,6 +956,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
      */
     fun dispose() {
         if (disposed) return
+        service.releaseVoiceInput(this)
         disposed = true
 
         clipboardTimeoutJob?.cancel()

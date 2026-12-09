@@ -1,5 +1,21 @@
 # KBoard 输入法项目变更日志（cl）
 
+## 2026-12-09 - 语音快捷键设置菜单左对齐（47效果已确认）
+
+- 按用户批准的样式，仅在`VoiceShortcutPreferences.kt`为分组标题、启用开关、设置快捷键及恢复默认四项设置`isIconSpaceReserved=false`，取消无图标条目的预留空位，对齐页面其他菜单。保留字体、颜色、行高、开关位置、文案及所有快捷键/语音行为。
+- 用户确认47显示效果可以，并要求将本次语音快捷键、菜单修改及对应测试记录提交到远端main；不包含其他本地发布资料、APK、密钥、子模块或底部边界实验。此确认不替代完整商城发布门禁。
+- 后续按用户要求在221原隔离源码副本增量构建3m56s成功，183项JVM通过，lint0错误/164警告；12个范围内文件与本地哈希一致，去除四处占位配置后与上包源码一致。平台签名v1/v2/v3、arm64/system UID验证通过。测试包1.4.24/413，SHA256 `57f9d3b2d3c66f62fb40d4c6256b70988f91c257c6686589cb54fd6e39c297b9`，在`diagnostics/voice-align-20261209/kboard-1.4.24-413-voice-align-test.apk`。
+- 47保留数据覆盖成功，回读APK哈希一致。实际UI分组标题、三条菜单及说明均由x=160移到x=48，与“按键音”对齐；右侧开关水平位置和启用状态不变，截图`diagnostics/voice-align-20261209/after.png`。当前进程无FATAL/ANR/BadToken匹配；页面停在键盘设置供用户确认，默认KBoard不变，未开麦、未重跑语音门禁、未提交/推送/上架。
+
+## 2026-12-09 - 可自定义语音快捷键，改为按住说话（47测试包，未提交）
+
+- 新增APP内“键盘设置→外接键盘语音快捷键”，支持启停、捕获自定义Ctrl/功能键/组合、取消、恢复默认及持久化，默认右Ctrl。初版轻按≤600ms切换不符合用户按住习惯，用户确认改为按住300ms启动、松开停麦并收尾；连接中松开取消，不延后开麦。Ctrl+C/V等保留，其他键/Esc/切框/换IME/锁屏取消，录音上限60秒。
+- 快捷键专用会话复用现有IflytekAsrClient，不改鉴权/重试/网络权限；与触屏会话排他，仅有效非密码本机输入框可用。独立非抢焦点状态条在Listening显示蓝色波浪，松开停止动画；波浪是状态动画，不是音量计。键盘模式、拖动、切屏、几何和main正式版本未改。
+- 相关文件：FcitxInputMethodService、KawaiiBarComponent、CommercialSettingsFragments、中英strings；新增VoiceShortcut、VoiceShortcutSettings、VoiceShortcutPreferences、HardwareVoiceController、VoiceInputChecks、VoiceShortcutWaveView及VoiceShortcutTest。原有无关改动与未接线底部实验保留，不混入构建。
+- 复用此前授权221隔离工具链（非Windows原生编译）；4m13s构建完成，183项JVM通过，lint0错误/164警告，12个源码/测试文件与构建副本哈希一致。平台签名测试包1.4.24/413（仅副本版本），SHA256 `a14d7678a03bb24feafd93f29e05b53ab49e571d4cc2c4700e63a7ba96bb4603`，45,719,220字节，47保留数据覆盖并回读一致。
+- 真机笔电HID右Ctrl device237/source257长按显示波浪、松开结束；5轮实开麦/释放关闭通过，PID25353稳定。5次短按不鉴权、3次连接中松开无迟开麦、Ctrl+C/V不误触、Esc取消、切输入框取消、密码框禁止启动通过。真人识别出字由用户稍后验收，未宣称全发布门禁通过。详见`docs/testing/2026-12-09-voice-shortcut.md`，新包在`diagnostics/voice-hold-20261209/`。
+- 未提交/推送/商城发布或更新H730预置；47保留用户当前选定KBoard及笔电模式，不再次切回搜狗。远程覆盖层不启用快捷语音，本轮不扩大跨应用路由范围。
+
 ## 2026-12-07 - 两种小键盘增加拖动选中反馈（Release 构建并部署）
 
 - 按已确认效果加入2dp蓝色内描边、蓝色四向箭头和浅蓝圆底；按住原拖动区域亮起，松手、取消、模式切换及窗口隐藏时清除。只修改`InputView.kt`的视觉接线，新增`KeyboardDragHighlightDrawable.kt`、`KeyboardDragHighlightState.kt`及3项状态单测；未改拖动坐标、保存、命中范围、尺寸、透明度、切屏或ASR。

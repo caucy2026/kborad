@@ -381,4 +381,19 @@
     <string name="laptop_language_english">英 ⇄</string>
     <string name="laptop_language_unknown">— ⇄</string>
     <string name="laptop_language_switch">切换中文或英文</string>
+    <string name="voice_shortcut_title">外接键盘语音快捷键</string>
+    <string name="voice_shortcut_enabled">启用语音快捷键</string>
+    <string name="voice_shortcut_key">设置语音快捷键</string>
+    <string name="voice_shortcut_right_ctrl">右 Ctrl</string>
+    <string name="voice_shortcut_left_ctrl">左 Ctrl</string>
+    <string name="voice_shortcut_summary">%1$s — 按住说话，松开结束；Esc 取消</string>
+    <string name="voice_shortcut_reset">恢复默认快捷键</string>
+    <string name="voice_shortcut_capture_help">请在外接键盘上按下快捷键。支持单独 Ctrl、F1–F12，或 Ctrl/Alt 配合字母、数字、功能键；常用编辑组合保留原功能。单独 Ctrl 松开后选中，请点击屏幕按钮保存。</string>
+    <string name="voice_shortcut_captured">已识别：%1$s\n点击确定保存。其他应用可能使用相同的快捷键。</string>
+    <string name="voice_shortcut_invalid">该按键被保留或暂不支持。请选择单独 Ctrl、F1–F12 或其他 Ctrl/Alt 组合。</string>
+    <string name="voice_shortcut_no_editor">请先使用 KBoard 点击普通输入框；远程覆盖键盘请使用其麦克风按钮。</string>
+    <string name="voice_shortcut_ui_unavailable">暂时无法显示录音状态，语音未启动。</string>
+    <string name="voice_shortcut_commit_failed">输入框未能接收语音结果，请重试。</string>
+    <string name="voice_shortcut_connecting">正在连接语音服务，请继续按住…</string>
+    <string name="voice_shortcut_listening">正在聆听，松开快捷键结束</string>
 </resources>

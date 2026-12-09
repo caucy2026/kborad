@@ -41,6 +41,7 @@ class CommercialKeyboardSettingsFragment : PaddingPreferenceFragment() {
             addManagedPreference(prefs.keyboard, prefs.keyboard.popupOnKeyPress.key)
             addManagedPreference(prefs.keyboard, prefs.keyboard.spaceSwipeMoveCursor.key)
             addManagedPreference(prefs.clipboard, prefs.clipboard.clipboardSuggestion.key)
+            addVoiceShortcutPreferences()
         }
     }
 

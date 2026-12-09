@@ -87,6 +87,10 @@ import org.fcitx.fcitx5.android.input.keyboard.DesktopKeyPolicy
 import org.fcitx.fcitx5.android.input.keyboard.RemoteMouseInputProtocol
 import org.fcitx.fcitx5.android.input.overlay.KBoardOverlaySession
 import org.fcitx.fcitx5.android.input.overlay.KBoardOverlayService
+import org.fcitx.fcitx5.android.input.voice.HardwareVoiceController
+import org.fcitx.fcitx5.android.input.voice.VoiceShortcut
+import org.fcitx.fcitx5.android.input.voice.VoiceShortcutMatcher
+import org.fcitx.fcitx5.android.input.voice.VoiceShortcutSettings
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
 import org.fcitx.fcitx5.android.utils.alpha
 import org.fcitx.fcitx5.android.utils.forceShowSelf
@@ -176,6 +180,104 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private var laptopMonitor: LaptopKeyboardMonitor? = null
     private var candidateEditorVisible = false
     private var nativeInputBound = false
+    private var voiceEditorActive = false
+    private val hardwareVoice by lazy { HardwareVoiceController(this) }
+    private val voiceShortcutMatcher = VoiceShortcutMatcher()
+    private val voiceShortcutHandler = android.os.Handler(Looper.getMainLooper())
+    private val voiceHoldTimeout = Runnable {
+        if (VoiceShortcutSettings.enabled(this) &&
+            VoiceShortcutSettings.read(this) == lastVoiceShortcut && canStartHardwareVoice() &&
+            voiceShortcutMatcher.onHoldTimeout(SystemClock.uptimeMillis())) {
+            shiftTapKeyCode = 0
+            hardwareVoice.start()
+        } else resetVoiceShortcut()
+    }
+
+    private fun resetVoiceShortcut() {
+        voiceShortcutHandler.removeCallbacks(voiceHoldTimeout)
+        voiceShortcutMatcher.reset()
+    }
+    private var lastVoiceShortcut: VoiceShortcut? = VoiceShortcut.DEFAULT
+    private var voiceEscapeDevice: Int? = null
+    private var voiceOwner: Any? = null
+    private var voiceOwnerConnection: InputConnection? = null
+    private var cancelVoiceOwner: (() -> Unit)? = null
+
+    internal fun claimVoiceInput(owner: Any, cancel: () -> Unit) {
+        if (voiceOwner !== owner) cancelCurrentVoiceInput()
+        voiceOwner = owner
+        voiceOwnerConnection = currentInputConnection
+        cancelVoiceOwner = cancel
+    }
+
+    internal fun releaseVoiceInput(owner: Any) {
+        if (voiceOwner !== owner) return
+        voiceOwner = null
+        voiceOwnerConnection = null
+        cancelVoiceOwner = null
+    }
+
+    private fun cancelCurrentVoiceInput() {
+        val cancel = cancelVoiceOwner
+        // onStartInput may already expose the NEW connection; never erase its composing text.
+        if (voiceOwnerConnection !== currentInputConnection) voiceComposingStart = -1
+        voiceOwner = null
+        voiceOwnerConnection = null
+        cancelVoiceOwner = null
+        cancel?.invoke()
+    }
+
+    internal fun canStartHardwareVoice(): Boolean = !ownedResourcesReleased && voiceEditorActive &&
+        currentInputConnection != null && !capabilityFlags.has(CapabilityFlag.Password) &&
+        !capabilityFlags.has(CapabilityFlag.Disable) && !KBoardOverlaySession.isPhysicalOverlayActive &&
+        getSystemService(android.os.PowerManager::class.java)?.isInteractive == true &&
+        getSystemService(android.app.KeyguardManager::class.java)?.isKeyguardLocked != true
+
+    private fun handleVoiceShortcut(event: KeyEvent): Boolean {
+        if (!event.isFromSource(InputDevice.SOURCE_KEYBOARD) ||
+            event.flags and KeyEvent.FLAG_SOFT_KEYBOARD != 0) return false
+        val down = event.action == KeyEvent.ACTION_DOWN
+        if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
+            if (down && voiceEscapeDevice == event.deviceId) return true
+            if (!down && voiceEscapeDevice == event.deviceId) {
+                voiceEscapeDevice = null
+                return true
+            }
+            if (down && (hardwareVoice.active || voiceShortcutMatcher.pendingHold)) {
+                voiceEscapeDevice = event.deviceId
+                resetVoiceShortcut()
+                hardwareVoice.cancel()
+                return true
+            }
+        }
+        if (!canStartHardwareVoice() && !hardwareVoice.active) {
+            resetVoiceShortcut()
+            return false
+        }
+        val configured = if (VoiceShortcutSettings.enabled(this)) VoiceShortcutSettings.read(this) else null
+        if (configured != lastVoiceShortcut) {
+            resetVoiceShortcut()
+            lastVoiceShortcut = configured
+            hardwareVoice.cancel()
+        }
+        val result = voiceShortcutMatcher.onKey(configured, event.keyCode,
+            VoiceShortcutSettings.modifiers(event), event.deviceId, down, event.repeatCount,
+            event.eventTime, event.isCanceled)
+        if (result.arm) {
+            voiceShortcutHandler.removeCallbacks(voiceHoldTimeout)
+            voiceShortcutHandler.postAtTime(voiceHoldTimeout, event.eventTime + VoiceShortcutMatcher.HOLD_MS)
+        } else if (result.cancel) {
+            voiceShortcutHandler.removeCallbacks(voiceHoldTimeout)
+            hardwareVoice.cancel()
+        } else if (result.release) {
+            voiceShortcutHandler.removeCallbacks(voiceHoldTimeout)
+            hardwareVoice.release()
+        } else if (down && !result.consumed && !KeyEvent.isModifierKey(event.keyCode) && hardwareVoice.active) {
+            // Typing/navigation supersedes dictation; never insert a late result after new input.
+            hardwareVoice.cancel()
+        }
+        return result.consumed
+    }
 
     private fun onLaptopModeChanged(active: Boolean) {
         if (ownedResourcesReleased) return
@@ -394,6 +496,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private fun releaseOwnedResources(reason: String) {
         if (ownedResourcesReleased) return
+        voiceEditorActive = false
+        cancelCurrentVoiceInput()
+        resetVoiceShortcut()
         laptopMonitor?.close()
         laptopMonitor = null
         removeFloatingOutsideObserver()
@@ -1228,6 +1333,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onWindowHidden() {
+        resetVoiceShortcut()
+        cancelCurrentVoiceInput()
         Log.i("KBoardNavTrace", "window hidden display=${currentImeDisplayId()}")
         removeFloatingOutsideObserver()
         cancelPendingTouchHideRequest()
@@ -1560,6 +1667,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         laptopMonitor?.refresh()
+        if (handleVoiceShortcut(event)) return true
         // PAD firmware represents the physical mouse right button as BACK.
         // Leave both edges to the focused application, including when IME is hidden.
         if (keyCode == KeyEvent.KEYCODE_BACK && isMouseBackEvent(event)) return false
@@ -1598,6 +1706,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         keyCode == KeyEvent.KEYCODE_SHIFT_LEFT || keyCode == KeyEvent.KEYCODE_SHIFT_RIGHT
 
     override fun onKeyUp(keyCode: Int, event: KeyEvent): Boolean {
+        if (handleVoiceShortcut(event)) return true
         // PAD firmware represents the physical mouse right button as BACK.
         // Leave both edges to the focused application, including when IME is hidden.
         if (keyCode == KeyEvent.KEYCODE_BACK && isMouseBackEvent(event)) return false
@@ -1691,6 +1800,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        cancelCurrentVoiceInput()
+        resetVoiceShortcut()
+        voiceEscapeDevice = null
+        voiceEditorActive = !attribute.isTypeNull()
         super.onStartInput(attribute, restarting)
         laptopMonitor?.refresh()
         floatingOutsideObserver?.restartSession()
@@ -2081,6 +2194,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInputView(finishingInput: Boolean) {
+        resetVoiceShortcut()
+        cancelCurrentVoiceInput()
         candidateEditorVisible = false
         candidatesView?.setLaptopMode(inputDeviceMgr.laptopMode, false)
         removeFloatingOutsideObserver()
@@ -2104,6 +2219,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        voiceEditorActive = false
+        cancelCurrentVoiceInput()
+        resetVoiceShortcut()
         candidateEditorVisible = false
         candidatesView?.setLaptopMode(inputDeviceMgr.laptopMode, false)
         removeFloatingOutsideObserver()
@@ -2121,6 +2239,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onUnbindInput() {
+        voiceEditorActive = false
+        cancelCurrentVoiceInput()
+        resetVoiceShortcut()
         nativeInputBound = false
         removeFloatingOutsideObserver()
         // InputMethodService clears currentInputBinding during super.onUnbindInput(). Capture

@@ -381,4 +381,19 @@
     <string name="laptop_language_english">EN ⇄</string>
     <string name="laptop_language_unknown">— ⇄</string>
     <string name="laptop_language_switch">Switch Chinese / English</string>
+    <string name="voice_shortcut_title">Physical keyboard voice shortcut</string>
+    <string name="voice_shortcut_enabled">Enable voice shortcut</string>
+    <string name="voice_shortcut_key">Set voice shortcut</string>
+    <string name="voice_shortcut_right_ctrl">Right Ctrl</string>
+    <string name="voice_shortcut_left_ctrl">Left Ctrl</string>
+    <string name="voice_shortcut_summary">%1$s — hold to speak, release to finish. Esc cancels.</string>
+    <string name="voice_shortcut_reset">Restore default shortcut</string>
+    <string name="voice_shortcut_capture_help">Press a shortcut on your physical keyboard. Use Ctrl alone, F1–F12, or Ctrl/Alt with a letter, number or function key. Common editing shortcuts are reserved. Release Ctrl alone to select it. Tap Save on screen.</string>
+    <string name="voice_shortcut_captured">Selected: %1$s\nTap OK to save. Other applications may use the same shortcut.</string>
+    <string name="voice_shortcut_invalid">This key is reserved or unsupported. Use Ctrl alone, F1–F12, or a different Ctrl/Alt combination.</string>
+    <string name="voice_shortcut_no_editor">Select a normal text field with KBoard active first. In a remote overlay, use its microphone button.</string>
+    <string name="voice_shortcut_ui_unavailable">Cannot show the recording indicator. Voice input was not started.</string>
+    <string name="voice_shortcut_commit_failed">The text field could not receive the voice result. Please try again.</string>
+    <string name="voice_shortcut_connecting">Connecting to speech service — keep holding…</string>
+    <string name="voice_shortcut_listening">Listening — release the shortcut to finish</string>
 </resources>
