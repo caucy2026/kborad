@@ -488,6 +488,9 @@ void AndroidFrontend::showToast(const std::string &s) {
 
 void AndroidFrontend::setCandidatePagingMode(const int mode) {
     pagingMode_ = mode;
+    // A queued mode update may outlive the bound input context. Keep the mode
+    // for the next context, but do not render candidates without an active one.
+    if (!activeIC_) return;
     if (mode == 0) {
         activeIC_->updateCandidatesBulk();
     } else {
