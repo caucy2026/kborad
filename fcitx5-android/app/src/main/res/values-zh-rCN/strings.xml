@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="voice_language_unavailable">当前键盘语言暂不支持语音输入。</string>
     <string name="remote_screen_switch_unavailable">当前暂时无法切屏，请重新打开远程桌面键盘后重试</string>
     <string name="kboard_settings">KBoard 设置</string>
     <string name="input_languages">输入语言</string>
@@ -456,4 +457,6 @@
     <string name="desktop_hint_new_line">换行</string>
     <string name="desktop_hint_context_menu">右键菜单</string>
     <string name="desktop_shortcut_placeholder">组合功能</string>
+    <string name="voice_overseas_not_configured">此设备尚未配置生产语音授权。</string>
+    <string name="voice_overseas_missing_mac">无法获取语音授权所需的设备固定 Wi-Fi 地址。</string>
 </resources>

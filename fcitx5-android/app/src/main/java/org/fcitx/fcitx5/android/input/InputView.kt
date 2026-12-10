@@ -1503,6 +1503,7 @@ class InputView(
     }
 
     fun onImeWindowHidden() {
+        kawaiiBar.cancelActiveVoice()
         imeWindowVisible = false
         keyboardWindow.onImeWindowHidden()
     }

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="voice_language_unavailable">Voice input is unavailable for this keyboard language.</string>
     <string name="remote_screen_switch_unavailable">Screen switching is currently unavailable. Reopen the remote desktop keyboard and try again.</string>
     <string name="kboard_settings">KBoard</string>
     <string name="input_languages">Input languages</string>
@@ -456,4 +457,6 @@
     <string name="desktop_hint_new_line">New Line</string>
     <string name="desktop_hint_context_menu">Context Menu</string>
     <string name="desktop_shortcut_placeholder">Shortcut</string>
+    <string name="voice_overseas_not_configured">Production voice authorization is not configured on this device.</string>
+    <string name="voice_overseas_missing_mac">The device Wi-Fi address is unavailable for voice authorization.</string>
 </resources>

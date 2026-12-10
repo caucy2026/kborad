@@ -12,6 +12,10 @@ plugins {
 android {
     namespace = "org.fcitx.fcitx5.android"
 
+    // 内部验证凭据仅由显式准备的 debug 目录提供。
+    sourceSets.getByName("debug").assets.srcDir("build/internal-asr-assets")
+    sourceSets.getByName("androidTest").assets.srcDir("build/internal-asr-samples")
+
     defaultConfig {
         // Keep the new product id as the default. The explicit override is only for signed
         // maintenance builds that must update already deployed legacy-package devices in place.
@@ -21,7 +25,7 @@ android {
         // Lint 9.2 still reads this legacy model field for translation coverage.
         // Match the packaged locales; do not suppress MissingTranslation globally.
         @Suppress("DEPRECATION")
-        resourceConfigurations += listOf("en", "zh-rCN")
+        resourceConfigurations += listOf("en", "zh-rCN", "zh-rTW", "ja-rJP", "ko-rKR")
 
         @Suppress("UnstableApiUsage")
         externalNativeBuild {
@@ -105,6 +109,9 @@ ksp {
 }
 
 dependencies {
+    implementation(files("libs/SparkChain.aar"))
+    // 海外 AAR 的模型使用 SerializedName，本地 AAR 没有传递依赖元数据。
+    implementation("com.google.code.gson:gson:2.11.0")
     compileOnly(files("hidden-api-stubs/android12-task-stack-stubs.jar"))
     ksp(project(":codegen"))
     implementation(project(":lib:fcitx5"))

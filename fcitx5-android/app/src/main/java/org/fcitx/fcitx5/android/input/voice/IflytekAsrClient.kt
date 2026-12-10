@@ -69,6 +69,7 @@ class IflytekAsrClient(
     private var webSocket: WebSocket? = null
     private var audioRecord: AudioRecord? = null
     private var audioThread: Thread? = null
+    private var overseas: MsftSession? = null
     // Minimal mode records only while the key is physically held. Authentication may finish
     // after release; bounded local audio is then sent before the end marker, never recorded late.
     private var bufferStartupAudio = false
@@ -80,8 +81,12 @@ class IflytekAsrClient(
     private var latestText = ""
 
     @Synchronized
-    fun start(bufferWhileStarting: Boolean = false) {
+    fun start(bufferWhileStarting: Boolean = false, locale: String? = null) {
         if (state != State.Idle) return
+        if (locale != null) {
+            startOverseas(locale)
+            return
+        }
         val params = runCatching { readParams() }.getOrElse {
             fail("missing or invalid iflytek_params")
             return
@@ -107,8 +112,43 @@ class IflytekAsrClient(
         authenticate(params, session)
     }
 
+    private fun startOverseas(locale: String) {
+        val session = ++generation
+        updateState(State.Starting)
+        fun onCurrent(action: () -> Unit) {
+            mainHandler.post {
+                synchronized(this) { if (isCurrent(session)) action() }
+            }
+        }
+        val client = MsftSession(context, locale,
+            listening = { onCurrent { clearStartupTimeout(); updateState(State.Listening) } },
+            preview = { text -> onCurrent { onPartial(text) } },
+            complete = { text -> onCurrent { overseas = null; finish(text) } },
+            error = { message -> onCurrent { overseas = null; fail(message) } }
+        )
+        overseas = client
+        startupTimeout = Runnable {
+            synchronized(this) {
+                if (isCurrent(session) && state == State.Starting) {
+                    client.cancel()
+                    overseas = null
+                    fail("MSFT startup timeout")
+                }
+            }
+        }.also { mainHandler.postDelayed(it, 20_000) }
+        client.start()
+    }
+
     @Synchronized
     fun stop() {
+        overseas?.let {
+            if (state == State.Starting) cancel()
+            else if (state == State.Listening) {
+                updateState(State.Finishing)
+                it.stop()
+            }
+            return
+        }
         when (state) {
             State.Idle -> return
             State.Listening -> {
@@ -138,6 +178,8 @@ class IflytekAsrClient(
     @Synchronized
     fun cancel() {
         generation += 1
+        overseas?.cancel()
+        overseas = null
         clearStartupTimeout()
         authCall?.cancel()
         authCall = null

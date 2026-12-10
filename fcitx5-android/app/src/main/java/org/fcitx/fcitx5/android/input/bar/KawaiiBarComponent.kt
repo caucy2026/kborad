@@ -80,7 +80,9 @@ import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.fcitx.fcitx5.android.utils.AppUtil
 import org.fcitx.fcitx5.android.input.voice.IflytekAsrClient
+import org.fcitx.fcitx5.android.core.InputMethodEntry
 import org.fcitx.fcitx5.android.input.voice.VoicePermissionActivity
+import org.fcitx.fcitx5.android.input.voice.VoiceInputLanguage
 import org.fcitx.fcitx5.android.input.voice.VoiceOutputRoutePolicy
 import org.fcitx.fcitx5.android.input.overlay.KBoardOverlaySession
 import org.mechdancer.dependency.DynamicScope
@@ -125,6 +127,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private var clipboardTimeoutJob: Job? = null
     private var voiceCommitJob: Job? = null
     private var voiceStartJob: Job? = null
+    private var voiceIme: InputMethodEntry? = null
     private var lastVoicePermissionPromptAt = 0L
     private var voiceNetworkCallbackRegistered = false
     private var disposed = false
@@ -683,9 +686,16 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     voiceStartJob = service.lifecycleScope.launch {
                         delay(VOICE_HOLD_START_DELAY_MS)
                         if (voicePressActive) {
-                            if (!useDirectVoiceCommit) service.beginVoiceComposing()
-                            // All keyboard modes use live streaming; startup replay delays partials.
-                            asrClient.start()
+                            // 在开麦时读取当前输入法，整段听写使用同一语种。
+                            val language = voiceIme?.let { VoiceInputLanguage.fromKeyboard(it.languageCode) }
+                            if (language == null) {
+                                voicePressActive = false
+                                hideVoiceFeedback()
+                                Toast.makeText(context, R.string.voice_language_unavailable, Toast.LENGTH_SHORT).show()
+                            } else {
+                                if (!useDirectVoiceCommit) service.beginVoiceComposing()
+                                asrClient.start(locale = language.localeTag)
+                            }
                         }
                         voiceStartJob = null
                     }
@@ -740,6 +750,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private fun localizeVoiceError(message: String): String {
         val lower = message.lowercase()
         return when {
+            lower.contains("asr provisioning not configured") ->
+                context.getString(R.string.voice_overseas_not_configured)
+            lower.contains("asr device mac unavailable") ->
+                context.getString(R.string.voice_overseas_missing_mac)
             lower == "no speech detected" ->
                 context.getString(R.string.voice_input_no_speech)
             lower.contains("cleartext") || lower.contains("network security policy") ->
@@ -1028,6 +1042,21 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         shouldShowVoiceInput = !capFlags.has(CapabilityFlag.Password)
         updateHideKeyboardButton()
         evalIdleUiState()
+    }
+
+    override fun onImeUpdate(ime: InputMethodEntry) {
+        if (voiceIme?.uniqueName != ime.uniqueName) cancelActiveVoice()
+        voiceIme = ime
+    }
+
+    fun cancelActiveVoice() {
+        if (!voicePressActive && !asrClientDelegate.isInitialized()) return
+        voicePressActive = false
+        voiceStartJob?.cancel()
+        voiceCommitJob?.cancel()
+        if (asrClientDelegate.isInitialized()) asrClient.cancel()
+        cancelVoiceEditorPreview()
+        hideVoiceFeedback()
     }
 
     override fun onPreeditEmptyStateUpdate(empty: Boolean) {

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="voice_language_unavailable">このキーボードの言語では音声入力を利用できません。</string>
+    <string name="keyboard_settings">キーボード設定</string>
     <string name="app_name_release">ETOE语音输入法</string>
     <string name="app_name_debug">ETOE语音输入法</string>
     <string name="save">保存</string>

@@ -1,5 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <string name="voice_language_unavailable">目前的鍵盤語言暫不支援語音輸入。</string>
+    <string name="keyboard_settings">鍵盤設定</string>
     <string name="app_name_release">ETOE语音输入法</string>
     <string name="app_name_debug">ETOE语音输入法</string>
     <string name="save">儲存</string>

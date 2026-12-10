@@ -25,6 +25,7 @@
 # Built application files
 *.apk
 *.aar
+!app/libs/SparkChain.aar
 *.ap_
 *.aab
 

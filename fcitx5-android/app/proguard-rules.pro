@@ -8,6 +8,9 @@
 # disable obfuscation
 -dontobfuscate
 
+# SDK 通过 JNI 查找回调和结果类型。
+-keep class com.iflytek.sparkchain.** { *; }
+
 # Keep JNI interface
 -keep class org.fcitx.fcitx5.android.core.* { *; }
 -keep class org.fcitx.fcitx5.android.data.pinyin.customphrase.PinyinCustomPhrase {

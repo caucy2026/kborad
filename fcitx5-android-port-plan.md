@@ -1,5 +1,11 @@
 # fcitx5-android 移植到 V900 平板计划
 
+## 2026-12-10 ETOE 海外听写构建与安装
+
+在准备好本分支原生依赖的 Linux 环境，从 `fcitx5-android/` 运行 `./scripts/assemble-release-local.sh --max-workers=4`。签名环境从私有凭据库加载。本次在 196 的隔离目录用同一原生工具链执行 `:app:assembleRelease`。Anthy 构建需要 `anthy-cmake` 的嵌套 `anthy-unicode` 源码，父模块锁定为 `627b94e`，嵌套模块为 `44a1649`。海外 AAR 附带的 consumer rules 为空，release R8 需要 SparkChain keep 规则及 Gson 注解依赖。
+
+四语种内部验证使用 `:app:assembleDebug :app:assembleDebugAndroidTest`，测试资源位置见仓库根目录 `iflytek_asr_interface_doc.md`。在 system UID 目标机运行前，对 app 和 instrumentation APK 使用项目平台签名并逐个验签。安装使用 `adb -s <设备> install -r <APK>`；若流式安装只返回空错误，可先 push 到 `/data/local/tmp/`，再执行 `adb -s <设备> shell pm install -r <设备端APK>`，成功后移除临时副本。四语种文件验收入口为 `adb -s <设备> shell am instrument -w -e class org.fcitx.fcitx5.android.input.voice.MsftAsrTest#fourLanguageRecordings com.newlink.etoe.eboard.test/androidx.test.runner.AndroidJUnitRunner`。
+
 ## 近期构建补充：2026-10-09
 
 - 物理键盘修复测试包的独立 WSL 目录为 `/root/kboard-hardware-key-test-20261009`；基线 main `41cbe8d4a` 加未提交修复，不是干净的正式发布提交。复用 `/opt/android-sdk` 和 JDK 17，签名口令由已有私密文件注入环境，不能输出或归档口令。

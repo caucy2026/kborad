@@ -1,3 +1,29 @@
+## 2026-12-10 - 听写跟随键盘当前输入语言
+
+- 从 `AppPrefs.Keyboard` 与 `CommercialKeyboardSettingsFragment` 移除独立语音识别语言偏好，普通设置和工程设置均不再显示该项。升级保留应用数据，既有语种偏好不再影响听写。
+- `KawaiiBarComponent` 在长按开麦时读取当前 Fcitx 输入法，`VoiceInputLanguage` 将中、英、日、韩输入法分别映射为 `zh-CN`、`en-US`、`ja-JP`、`ko-KR`。切换输入法沿用已有会话取消逻辑。不支持的输入语言在开麦前显示本地化提示。根目录 ASR 接口文档已同步。
+- Debug、Release 构建和 111 项 JVM 测试通过。用编译后的 Release 类核验 11 组输入语言码，覆盖简繁、区域后缀、大小写和不可用语言。目标平板 192.168.1.189 已覆盖安装，实机设置页确认手动语种项已隐藏。
+- 在同一台平板的独立编辑器切换输入法并逐项长按麦克风，英文、拼音、韩文、日文分别录得 `en-US`、`zh-CN`、`ko-KR`、`ja-JP`。一次在首次切换拼音尚未完成时开麦，英文会话被后续输入法更新取消；等空格键显示「拼音」后复测为中文。本次验证实际开麦语种，未测转写准确率。
+- 平台签名 arm64 Release 沿用 1.4.14/303，v1/v2 验签通过。SHA-256 为 `578ea4c2811c90e1f0d8e1e6d9f21ca06b45378d99b8aba07e181dc4bce292d3`。APK 与验证证据位于本地 `release-output/follow-keyboard-language/`。
+- 验收范围：当前版本的键盘实测确认了四语种开麦路由。此前测试账号的四段 PCM 听写通过；日文麦克风无最终结果、滑开误提交和完整 lint 的既有错误仍待关闭。生产首次领码、授权缓存重启读取及 `token → uid` 均待真机联调。
+
+## 2026-12-10 - 键盘设置可固定语音识别语言，默认中文
+
+- 原先 `KawaiiBarComponent` 从当前输入法推断听写语言。现在「键盘设置 → 语音识别语言」提供中文、英文、日文、韩文四项，未设置时使用中文。选择持久保存，在下一次长按开麦时生效。切换键盘布局或系统语言后继续使用已选语种。
+- `AppPrefs` 和 `CommercialSettingsFragments` 复用已有单选偏好。`VoiceInputLanguage` 统一管理选项与 SDK 语言标签，`MsftSession` 用同一份定义检查入参。设置标题、选项和摘要支持简中、繁中、英语、日语、韩语，随 Android 界面语言显示。同步更新了应用语言资源配置和根目录 ASR 接口文档。
+- 在 192.168.1.189 的独立编辑器保持英文键盘，通过设置页依次选日、英、韩、中并长按麦克风，日志分别记录 `ja-JP`、`en-US`、`ko-KR`、`zh-CN`。重启进程后日语选择仍然有效。系统从简中切到日语后，标题和四个选项显示日文，原选中的中文仍然勾选。设备已恢复原系统语言和默认输入法。
+- Debug、Release 及 111 项 JVM 测试通过。设备上的 `MsftAsrTest#fourLanguageRecordings` 四段音频识别通过。键盘开麦实测验证所用语种和录音数据，真人说话准确率与生产账号授权未在本次复测。完整 lintRelease 仍有既存的 `MarketUpdateInstaller.kt:138` API 级别错误。
+- 正式签名 arm64 Release 沿用 1.4.14/303，SHA-256 为 `dc3f5bd9ef0fe46d1a7327e08ec71d087c75f1025483a33bf1ce3cf87df034ce`，平台证书 v1/v2 验签通过。APK、选项截图和录音日志位于本地 `release-output/voice-language-selection/`。
+
+## 2026-12-10 - ETOE 海外四语种听写与生产领码客户端
+
+- 在 KawaiiBarComponent 和 IflytekAsrClient 接入单语种 MSFT 听写，使用 ETOE 键盘当前输入法选择 zh-CN、en-US、ja-JP、ko-KR。MsftAsr、MsftSession 复用 Demo 的海外参数，处理逐句定稿、松手尾句、移动取消、会话隔离和录音释放，沿用现有输入框与跨屏提交方式。
+- OverseasCredentials 使用 Keystore 签名当前时间戳和随机数生成一次性 wf，携带固定 Wi-Fi MAC 和 etoe_kboard 调用 HTTPS 领码接口，校验返回身份后加密缓存。生产 token 暂作 SDK uid。测试账号仅在显式准备的内部 debug 构建使用。
+- 196 独立构建目录、ETOE 源码基线 71b128dc。沿用 1.4.14/303，arm64 release 60,370,227 字节，SHA-256 为 `928a339ffe184986c5561e3903fb444e901fcb368130a07073516619dec1745b`，平台签名 v1/v2 通过，包内核验无附件账号或 PCM。111 项 JVM 测试通过。完整 lintRelease 仍报告既有 MarketUpdateInstaller.kt:138 的 API 34 调用保护问题（1 错误、165 警告）。
+- 192.168.1.189 上复现原 Demo 四段文件，KBoard 适配层重新通过中英日韩四段录音测试（含中文双句）。设备 instrumentation 通过 wf 固定向量、新鲜度、错误码、响应身份和 token→uid 映射检查。独立测试输入框的实际键盘长按、扬声器播放样音、设备麦克风采集得到中文 26、英文 76、韩文 77 字符的最终提交；原音量回环失败，后续调整的是播放音量和播放素材电平。日语路由和非零采音已确认，单独重试仍返回“未检测到语音”。不将文件验证计为日语真人听写通过。
+- 正式 APK 已在目标机单独安装，确认缺生产签名配置时提示授权未配置。真实生产领码、token 约定和实际断网恢复仍待验证。已恢复原 KEMI 默认输入法、原媒体音量及云控悬浮按钮。未发布商城。构建和设备证据位于本地 `release-output/msft-asr-20261210/`。
+- 同日补测：中文出现预览后提前停止收到尾句；英文取消后立即切日文连续 3 轮通过；测试进程隔离网络使 SDK 启动返回 18801，恢复后同进程日文文件识别成功。录音时离开编辑器已释放麦克风，观察期内旧编辑器无提交。日语经物理麦克风复测播放完整段样音，仍为 0 次预览、0 字符。英文长按后横移 120 px 仍提交 25 字符，横移 720 px 后松手仍为 Listening；滑动取消验收失败。真人听写、会话中断网、权限拒绝及真实生产领码尚未验证。完整记录见本地 `release-output/msft-asr-20261210/完整测试结果.md`。
+
 ## 2026-10-17 - 版本升级 1.4.14 (arm64 303) 并重新打包
 
 - 版本号调整：`fcitx5-android/build-logic/convention/src/main/kotlin/Versions.kt` 保持 `baseVersionCode=30`，`baseVersionName` 1.4.13→1.4.14；arm64 versionCode 由公式 `base*10+abiId` 编码改为从上一版 302 顺延为 303（arm64 abiId 2→3，x86/x86_64 顺延为 4/5）。`fcitx5-android/gradle.properties` `buildVersionName` 1.4.13→1.4.14。
