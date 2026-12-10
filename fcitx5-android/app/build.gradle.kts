@@ -16,6 +16,16 @@ android {
     sourceSets.getByName("debug").assets.srcDir("build/internal-asr-assets")
     sourceSets.getByName("androidTest").assets.srcDir("build/internal-asr-samples")
 
+    // 只允许显式指定包含单个领码配置的私有资源目录，普通构建不携带该配置。
+    providers.gradleProperty("kboardBatchAsrAssetsDir").orNull?.let { path ->
+        val directory = file(path)
+        val key = directory.resolve("internal-asr/wf.key")
+        require(key.isFile && directory.walkTopDown().filter { it.isFile }.all { it == key }) {
+            "Batch ASR assets must contain only internal-asr/wf.key"
+        }
+        sourceSets.getByName("release").assets.srcDir(directory)
+    }
+
     defaultConfig {
         // Keep the new product id as the default. The explicit override is only for signed
         // maintenance builds that must update already deployed legacy-package devices in place.

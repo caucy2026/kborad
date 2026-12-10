@@ -3,6 +3,7 @@
 /海外MSFT指定语言ASR-Demo-20261204/
 /海外MSFT指定语言ASR-Demo-20261204.zip
 /release-output/
+**/internal-asr/wf.key
 /release.local.env
 /release.local.json
 /scripts/release/__pycache__/

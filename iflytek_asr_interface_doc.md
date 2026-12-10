@@ -2,11 +2,13 @@
 
 ## ETOE 海外指定语种听写（2026-12-10）
 
+`WF_SECRET_KEY` 是生产领码接口的 HMAC-SHA256 签名密钥，须向负责语音授权的内部人员申请。密钥原值不得写入 Git、文档或日志。内部批次包的配置步骤见[构建与安装说明](fcitx5-android-port-plan.md#2026-12-10-etoe-海外听写构建与安装)。
+
 ETOE 在每次长按麦克风开始听写时，使用当前 Fcitx 输入法的 `languageCode` 选择识别语种。中文（含简繁输入法）、英文、日文、韩文分别传入 `zh-CN`、`en-US`、`ja-JP`、`ko-KR`。当前输入语言不受支持时，键盘提示该语言暂不可用并跳过开麦。海外会话使用附件 SparkChain、`TYPE_SG` 和 `MSFT_TYPE`。普通编辑框原位更新预编辑，跨屏浮层仅预览。状态 1 替换当前句，0/2 累积已定稿的句子，3 结束整段。松手停止录音并等待最多 20 秒。录音中离开编辑器已验证会释放麦克风。S1 上滑开后仍可能提交文字，复现条件见根目录 `cl.md`。
 
-生产首次使用时从系统 `iflytek_params.wifi_mac` 读取固定 Wi-Fi MAC，按 `etoe_kboard` 项目申请授权。客户端通过 Android Keystore 已配置的 HMAC-SHA256 密钥（别名 `${applicationId}.asr.wf`）为每次领码和重试生成新的 `wf`。缺少配置时停止领码并提示用户。HTTP 200 且业务码为 0 时，客户端核对项目及 MAC，用包级 Keystore AES-GCM 密钥加密缓存响应，并将项目和 MAC 作为关联数据。
+生产首次使用时从系统 `iflytek_params.wifi_mac` 读取固定 Wi-Fi MAC，按 `etoe_kboard` 项目申请授权。客户端优先使用 Android Keystore 的 HMAC-SHA256 密钥（别名 `${applicationId}.asr.wf`）。未预置该密钥时，内部批次 Release 可读取显式打入的 `assets/internal-asr/wf.key`。每次领码和重试都重新签名。两种配置均缺失时提示用户。HTTP 200 且业务码为 0 时，客户端核对项目及 MAC，用包级 Keystore AES-GCM 密钥加密缓存响应，并将项目和 MAC 作为关联数据。
 
-接口将 `xunfei.token` 定义为海外授权码，同一设备再次领取返回原授权码。响应另含 `sdk_app_id`、`sdk_api_key`、`sdk_api_secret`。Demo 直接读取测试配置中的 `uid` 初始化 SDK。当前生产适配暂将 `xunfei.token` 传入 `SparkChainConfig.uid`，仍需以真实领码与识别验证该约定。诊断只记录阶段、错误码和 SDK 返回的 SID。
+接口将 `xunfei.token` 定义为海外授权码，同一设备再次领取返回原授权码。响应另含 `sdk_app_id`、`sdk_api_key`、`sdk_api_secret`。Demo 直接读取测试配置中的 `uid` 初始化 SDK。当前生产适配将 `xunfei.token` 传入 `SparkChainConfig.uid`，已在一台 S1 上用生产配置完成中、英、韩键盘听写。诊断只记录阶段、错误码和 SDK 返回的 SID。
 
 内部调试可将附件测试账号文件放在 `fcitx5-android/app/build/internal-asr-assets/msft-asr-test.json`，只会进入 debug APK。文件验收将四个 PCM 放在 `app/build/internal-asr-samples/audio/`（相对于 `fcitx5-android/`），仅进入 androidTest APK。两种包含内部资源的测试包都只供内部使用。正式包签名及凭据分别通过构建环境和设备生产授权提供。
 

@@ -2,6 +2,10 @@
 
 ## 2026-12-10 ETOE 海外听写构建与安装
 
+**构建内部批次包前，须向负责语音授权的内部人员申请 `WF_SECRET_KEY`。密钥原值、`wf.key` 文件和含密钥的 APK 均不得提交到 Git。**
+
+获批后，在仓库外的私有临时目录创建 `internal-asr/wf.key`，写入密钥的 UTF-8 原值，无 BOM 或换行。向 `:app:assembleRelease` 传入 `-PkboardBatchAsrAssetsDir=<私有临时目录>`，该参数只接收目录路径。常规构建省略该属性。持有批次 APK 的人可以提取其中的共享密钥，因此仅限已授权批次内部分发。受控签名流水线也可在最终签名前向通用产物加入同路径资源，再执行 zipalign、平台签名和验签，以避免真实值进入 Gradle 中间产物。
+
 在准备好本分支原生依赖的 Linux 环境，从 `fcitx5-android/` 运行 `./scripts/assemble-release-local.sh --max-workers=4`。签名环境从私有凭据库加载。本次在 196 的隔离目录用同一原生工具链执行 `:app:assembleRelease`。Anthy 构建需要 `anthy-cmake` 的嵌套 `anthy-unicode` 源码，父模块锁定为 `627b94e`，嵌套模块为 `44a1649`。海外 AAR 附带的 consumer rules 为空，release R8 需要 SparkChain keep 规则及 Gson 注解依赖。
 
 四语种内部验证使用 `:app:assembleDebug :app:assembleDebugAndroidTest`，测试资源位置见仓库根目录 `iflytek_asr_interface_doc.md`。在 system UID 目标机运行前，对 app 和 instrumentation APK 使用项目平台签名并逐个验签。安装使用 `adb -s <设备> install -r <APK>`；若流式安装只返回空错误，可先 push 到 `/data/local/tmp/`，再执行 `adb -s <设备> shell pm install -r <设备端APK>`，成功后移除临时副本。四语种文件验收入口为 `adb -s <设备> shell am instrument -w -e class org.fcitx.fcitx5.android.input.voice.MsftAsrTest#fourLanguageRecordings com.newlink.etoe.eboard.test/androidx.test.runner.AndroidJUnitRunner`。

@@ -25,6 +25,7 @@ import javax.crypto.KeyGenerator
 import javax.crypto.Mac
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
+import javax.crypto.spec.SecretKeySpec
 
 internal class OverseasAccount(val appId: String, val apiKey: String, val apiSecret: String, val uid: String)
 
@@ -72,8 +73,9 @@ internal object OverseasCredentials {
                 prefs.edit().remove(mac).apply()
             }
         }
-        // 领码签名使用预先配置的专用密钥，缺少配置时终止请求。
+        // 已配置的设备沿用 Keystore，本批内部正式包可携带专用的领码配置。
         val signingKey = keyStore.getKey("${context.packageName}.asr.wf", null) as? SecretKey
+            ?: readBatchSigningKey(context)
             ?: error("ASR provisioning not configured")
         val requestBody = JSONObject().put("project_id", PROJECT).put("macaddr", mac)
             .put("wf", signWf(signingKey)).toString().toRequestBody("application/json".toMediaType())
@@ -100,6 +102,23 @@ internal object OverseasCredentials {
         val sealed = cipher.iv + cipher.doFinal(payload.toString().toByteArray())
         check(prefs.edit().putString(mac, Base64.encodeToString(sealed, Base64.NO_WRAP)).commit()) { "ASR credential cache failed" }
         return account
+    }
+
+    private fun readBatchSigningKey(context: Context): SecretKey? {
+        if (BuildConfig.DEBUG) return null
+        val bytes = try {
+            context.assets.open("internal-asr/wf.key").use { it.readBytes() }
+        } catch (_: FileNotFoundException) {
+            return null
+        }
+        try {
+            check(bytes.isNotEmpty() && bytes.none { it == 0.toByte() || it == 10.toByte() || it == 13.toByte() }) {
+                "ASR invalid batch provisioning configuration"
+            }
+            return SecretKeySpec(bytes, "HmacSHA256")
+        } finally {
+            bytes.fill(0)
+        }
     }
 
     // 生产 token 暂按 SDK uid 使用，服务方确认后只在此处调整。
