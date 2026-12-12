@@ -6,6 +6,7 @@ package org.fcitx.fcitx5.android.input.dialog
 
 import android.content.Context
 import android.text.TextUtils
+import android.view.View
 import android.view.ViewGroup
 import splitties.dimensions.dp
 import splitties.resources.resolveThemeAttribute
@@ -24,6 +25,7 @@ class InputMethodEntryUi(override val ctx: Context) : Ui {
         gravity = gravityVerticalCenter
         minHeight = styledDimenPxSize(android.R.attr.listPreferredItemHeightSmall)
         textAppearance = ctx.resolveThemeAttribute(android.R.attr.textAppearanceListItem)
+        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
         setPaddingRelative(
             styledDimenPxSize(android.R.attr.listPreferredItemPaddingStart), 0,
             styledDimenPxSize(android.R.attr.listPreferredItemPaddingEnd), 0

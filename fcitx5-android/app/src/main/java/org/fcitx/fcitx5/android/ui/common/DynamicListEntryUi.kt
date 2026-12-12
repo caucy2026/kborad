@@ -51,6 +51,7 @@ class DynamicListEntryUi(override val ctx: Context) : Ui {
     val nameText = textView {
         setPaddingDp(0, 16, 0, 16)
         textAppearance = ctx.resolveThemeAttribute(android.R.attr.textAppearanceListItem)
+        textAlignment = View.TEXT_ALIGNMENT_VIEW_START
     }
 
     val editButton = imageButton {

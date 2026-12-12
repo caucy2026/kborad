@@ -227,7 +227,7 @@ abstract class BaseKeyboard(
                             } else false
                         }
                         GestureType.Up -> {
-                            onAction(KeyAction.DeleteSelectionAction(event.totalX))
+                            onAction(KeyAction.DeleteSelectionAction(event.totalX, event.cancelled))
                             false
                         }
                         else -> false
@@ -262,7 +262,7 @@ abstract class BaseKeyboard(
                         onGestureListener = OnGestureListener { view, event ->
                             when (event.type) {
                                 GestureType.Up -> {
-                                    if (!event.consumed && swipeSymbolDirection.checkY(event.totalY)) {
+                                    if (!event.cancelled && !event.consumed && swipeSymbolDirection.checkY(event.totalY)) {
                                         onAction(it.action)
                                         true
                                     } else {
@@ -300,7 +300,7 @@ abstract class BaseKeyboard(
                                     onPopupChangeFocus(view.id, event.x, event.y)
                                 }
                                 GestureType.Up -> {
-                                    onPopupTrigger(view.id)
+                                    onPopupTrigger(view.id, event.cancelled)
                                 }
                                 else -> false
                             } || oldOnGestureListener.onGesture(view, event)
@@ -322,7 +322,7 @@ abstract class BaseKeyboard(
                                     onPopupChangeFocus(view.id, event.x, event.y)
                                 }
                                 GestureType.Up -> {
-                                    onPopupTrigger(view.id)
+                                    onPopupTrigger(view.id, event.cancelled)
                                 }
                                 else -> false
                             } || oldOnGestureListener.onGesture(view, event)
@@ -469,13 +469,15 @@ abstract class BaseKeyboard(
                     return true
                 }
                 MotionEvent.ACTION_CANCEL -> {
-                    val i = event.actionIndex
-                    val pid = event.getPointerId(i)
-                    val target = touchTarget[pid] ?: return false
-                    target.dispatchTouchEvent(
-                        transformMotionEventToChild(target, event, MotionEvent.ACTION_CANCEL, i)
-                    )
-                    touchTarget.remove(pid)
+                    // 系统取消的是整组触摸，逐个结束长按与修饰键，不能只清理第一根手指。
+                    val targets = touchTarget.toMap()
+                    touchTarget.clear()
+                    for ((pid, target) in targets) {
+                        val index = event.findPointerIndex(pid).coerceAtLeast(0)
+                        val cancel = transformMotionEventToChild(target, event, MotionEvent.ACTION_CANCEL, index)
+                        target.dispatchTouchEvent(cancel)
+                        cancel.recycle()
+                    }
                     return true
                 }
             }
@@ -502,7 +504,11 @@ abstract class BaseKeyboard(
         return changeFocusAction.outResult
     }
 
-    private fun onPopupTrigger(viewId: Int): Boolean {
+    private fun onPopupTrigger(viewId: Int, cancelled: Boolean): Boolean {
+        if (cancelled) {
+            onPopupAction(PopupAction.DismissAction(viewId))
+            return true
+        }
         val triggerAction = PopupAction.TriggerAction(viewId)
         // ask popup keyboard whether there's a pending KeyAction
         onPopupAction(triggerAction)

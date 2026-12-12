@@ -144,6 +144,7 @@
     <string name="desktop_enter">回车</string>
     <string name="return_previous_input_method">返回上一输入法</string>
     <string name="move_floating_keyboard">移动悬浮键盘</string>
+    <string name="move_number_keyboard">拖动数字键盘</string>
     <string name="resize_floating_keyboard">调整悬浮键盘大小</string>
     <string name="minimal_keyboard">极简键盘</string>
     <string name="minimal_keyboard_return">返回上一个键盘</string>

@@ -27,7 +27,9 @@ class TextKeyboard(
     context: Context,
     theme: Theme,
     layout: List<List<KeyDef>> = Layout,
-    private val alwaysShowLanguageKey: Boolean = false
+    private val alwaysShowLanguageKey: Boolean = false,
+    private val directText: Boolean = false,
+    private val literalPunctuation: Boolean = false
 ) : BaseKeyboard(context, theme, layout) {
 
     enum class CapsState { None, Once, Lock }
@@ -39,40 +41,23 @@ class TextKeyboard(
         val Layout: List<List<KeyDef>> = listOf(
             listOf(
                 TabKey(0.1f),
-                AlphabetKey("Q", "1", 0.08f),
-                AlphabetKey("W", "2", 0.08f),
-                AlphabetKey("E", "3", 0.08f),
-                AlphabetKey("R", "4", 0.08f),
-                AlphabetKey("T", "5", 0.08f),
-                AlphabetKey("Y", "6", 0.08f),
-                AlphabetKey("U", "7", 0.08f),
-                AlphabetKey("I", "8", 0.08f),
-                AlphabetKey("O", "9", 0.08f),
-                AlphabetKey("P", "0", 0.08f),
+                *KeyboardLayout.Qwerty.rows[0].mapIndexed { index, letter ->
+                    AlphabetKey(letter.uppercase(), "1234567890"[index].toString(), 0.08f)
+                }.toTypedArray(),
                 BackspaceKey(0.1f)
             ),
             listOf(
                 CapsLockKey(0.12f),
-                PlainAlphabetKey("A", 0.081f),
-                PlainAlphabetKey("S", 0.081f),
-                PlainAlphabetKey("D", 0.081f),
-                PlainAlphabetKey("F", 0.081f),
-                PlainAlphabetKey("G", 0.081f),
-                PlainAlphabetKey("H", 0.081f),
-                PlainAlphabetKey("J", 0.081f),
-                PlainAlphabetKey("K", 0.081f),
-                PlainAlphabetKey("L", 0.081f),
+                *KeyboardLayout.Qwerty.rows[1].map { letter ->
+                    PlainAlphabetKey(letter.uppercase(), 0.081f)
+                }.toTypedArray(),
                 MainReturnKey(0.151f)
             ),
             listOf(
                 CapsKey(0.16f),
-                PlainAlphabetKey("Z", 0.08f),
-                PlainAlphabetKey("X", 0.08f),
-                PlainAlphabetKey("C", 0.08f),
-                PlainAlphabetKey("V", 0.08f),
-                PlainAlphabetKey("B", 0.08f),
-                PlainAlphabetKey("N", 0.08f),
-                PlainAlphabetKey("M", 0.08f),
+                *KeyboardLayout.Qwerty.rows[2].map { letter ->
+                    PlainAlphabetKey(letter.uppercase(), 0.08f)
+                }.toTypedArray(),
                 CommaKey(0.08f, KeyDef.Appearance.Variant.Normal),
                 SymbolKey(".", 0.08f),
                 SymbolKey("'", 0.08f),
@@ -102,39 +87,22 @@ class TextKeyboard(
 
         val FloatingLayout: List<List<KeyDef>> = listOf(
             listOf(
-                AlphabetKey("Q", "1", 0.1f, textSize = 22f),
-                AlphabetKey("W", "2", 0.1f, textSize = 22f),
-                AlphabetKey("E", "3", 0.1f, textSize = 22f),
-                AlphabetKey("R", "4", 0.1f, textSize = 22f),
-                AlphabetKey("T", "5", 0.1f, textSize = 22f),
-                AlphabetKey("Y", "6", 0.1f, textSize = 22f),
-                AlphabetKey("U", "7", 0.1f, textSize = 22f),
-                AlphabetKey("I", "8", 0.1f, textSize = 22f),
-                AlphabetKey("O", "9", 0.1f, textSize = 22f),
-                AlphabetKey("P", "0", 0.1f, textSize = 22f)
+                *KeyboardLayout.Qwerty.rows[0].mapIndexed { index, letter ->
+                    AlphabetKey(letter.uppercase(), "1234567890"[index].toString(), 0.1f, textSize = 22f)
+                }.toTypedArray()
             ),
             listOf(
                 SpacerKey(0.05f),
-                PlainAlphabetKey("A", 0.1f, textSize = 22f),
-                PlainAlphabetKey("S", 0.1f, textSize = 22f),
-                PlainAlphabetKey("D", 0.1f, textSize = 22f),
-                PlainAlphabetKey("F", 0.1f, textSize = 22f),
-                PlainAlphabetKey("G", 0.1f, textSize = 22f),
-                PlainAlphabetKey("H", 0.1f, textSize = 22f),
-                PlainAlphabetKey("J", 0.1f, textSize = 22f),
-                PlainAlphabetKey("K", 0.1f, textSize = 22f),
-                PlainAlphabetKey("L", 0.1f, textSize = 22f),
+                *KeyboardLayout.Qwerty.rows[1].map { letter ->
+                    PlainAlphabetKey(letter.uppercase(), 0.1f, textSize = 22f)
+                }.toTypedArray(),
                 SpacerKey(0.05f)
             ),
             listOf(
                 CapsKey(0.13f),
-                PlainAlphabetKey("Z", 0.1f, textSize = 22f),
-                PlainAlphabetKey("X", 0.1f, textSize = 22f),
-                PlainAlphabetKey("C", 0.1f, textSize = 22f),
-                PlainAlphabetKey("V", 0.1f, textSize = 22f),
-                PlainAlphabetKey("B", 0.1f, textSize = 22f),
-                PlainAlphabetKey("N", 0.1f, textSize = 22f),
-                PlainAlphabetKey("M", 0.1f, textSize = 22f),
+                *KeyboardLayout.Qwerty.rows[2].map { letter ->
+                    PlainAlphabetKey(letter.uppercase(), 0.1f, textSize = 22f)
+                }.toTypedArray(),
                 BackspaceKey(0.17f)
             ),
             listOf(
@@ -202,32 +170,24 @@ class TextKeyboard(
     override fun onAction(action: KeyAction, source: KeyActionListener.Source) {
         var transformed = action
         when (action) {
-            is KeyAction.FcitxKeyAction -> when (source) {
-                KeyActionListener.Source.Keyboard -> {
-                    when (capsState) {
-                        CapsState.None -> {
-                            transformed = action.copy(act = action.act.lowercase())
-                        }
-                        CapsState.Once -> {
-                            transformed = action.copy(
-                                act = action.act.uppercase(),
-                                states = KeyStates(KeyState.Virtual, KeyState.Shift)
-                            )
-                            switchCapsState()
-                        }
-                        CapsState.Lock -> {
-                            transformed = action.copy(
-                                act = action.act.uppercase(),
-                                states = KeyStates(KeyState.Virtual, KeyState.CapsLock)
-                            )
-                        }
+            is KeyAction.LayoutCharacterAction -> {
+                transformed = action.character.action(capsState == CapsState.Once, capsState == CapsState.Lock, directText)
+                if (capsState == CapsState.Once) switchCapsState()
+            }
+            is KeyAction.FcitxKeyAction -> {
+                transformed = when {
+                    directText || literalPunctuation -> {
+                        val text = if (literalPunctuation) transformPunctuation(action.act) else action.act
+                        KeyAction.CommitAction(text, fromLayout = true)
                     }
+                    source == KeyActionListener.Source.Popup -> action
+                    capsState == CapsState.None -> action.copy(act = action.act.lowercase())
+                    else -> action.copy(
+                        act = action.act.uppercase(),
+                        states = KeyStates(KeyState.Virtual, if (capsState == CapsState.Once) KeyState.Shift else KeyState.CapsLock)
+                    )
                 }
-                KeyActionListener.Source.Popup -> {
-                    if (capsState == CapsState.Once) {
-                        switchCapsState()
-                    }
-                }
+                if (capsState == CapsState.Once) switchCapsState()
             }
             is KeyAction.CapsAction -> switchCapsState(action.lock)
             else -> {}
@@ -262,16 +222,25 @@ class TextKeyboard(
         }
     }
 
-    private fun transformPopupPreview(c: String): String {
+    private fun transformPopupPreview(viewId: Int, c: String): String {
         if (c.length != 1) return c
+        // 韩文双辅音、阿文变体和德语大写 ẞ 均须按键位定义预览，滑动数字保留原值。
+        val appearance = findViewById<KeyView>(viewId)?.def as? LayoutCharacterAppearance
+        if (appearance != null) {
+            val character = appearance.character
+            return if (character.label == c[0]) {
+                character.display(capsState == CapsState.Once, capsState == CapsState.Lock).toString()
+            } else c
+        }
+        if (directText) return c
         if (c[0].isLetter()) return transformAlphabet(c)
         return transformPunctuation(c)
     }
 
     override fun onPopupAction(action: PopupAction) {
         val newAction = when (action) {
-            is PopupAction.PreviewAction -> action.copy(content = transformPopupPreview(action.content))
-            is PopupAction.PreviewUpdateAction -> action.copy(content = transformPopupPreview(action.content))
+            is PopupAction.PreviewAction -> action.copy(content = transformPopupPreview(action.viewId, action.content))
+            is PopupAction.PreviewUpdateAction -> action.copy(content = transformPopupPreview(action.viewId, action.content))
             is PopupAction.ShowKeyboardAction -> {
                 when (action.keyboard) {
                     is KeyDef.Popup.Keyboard.Preset -> {
@@ -282,7 +251,13 @@ class TextKeyboard(
                             )
                         else action
                     }
-                    is KeyDef.Popup.Keyboard.Explicit -> action
+                    is KeyDef.Popup.Keyboard.Explicit -> {
+                        if (capsState != CapsState.None) {
+                            action.copy(keyboard = KeyDef.Popup.Keyboard.Explicit(
+                                action.keyboard.items.map { it.uppercase() }.toTypedArray()
+                            ))
+                        } else action
+                    }
                 }
             }
             else -> action
@@ -324,6 +299,15 @@ class TextKeyboard(
     private fun updateAlphabetKeys() {
         textKeys.forEach {
             val appearance = it.def as? KeyDef.Appearance.Text ?: return@forEach
+            if (appearance is LayoutCharacterAppearance) {
+                val character = appearance.character
+                it.mainText.text = if (keepLettersUppercase && character.hasLetterCase) {
+                    character.shiftedLabel.toString()
+                } else {
+                    character.display(capsState == CapsState.Once, capsState == CapsState.Lock).toString()
+                }
+                return@forEach
+            }
             it.mainText.text = appearance.displayText.let { str ->
                 if (str.length != 1 || !str[0].isLetter()) return@forEach
                 if (keepLettersUppercase) str.uppercase() else transformAlphabet(str)
@@ -332,7 +316,9 @@ class TextKeyboard(
     }
 
     private fun updatePunctuationKeys() {
+        if (directText) return
         textKeys.forEach {
+            if (it.def is LayoutCharacterAppearance) return@forEach
             if (it is AltTextKeyView) {
                 it.def as KeyDef.Appearance.AltText
                 it.altText.text = transformPunctuation(it.def.altText)

@@ -267,6 +267,8 @@ abstract class KeyView(
     override fun onTouchEvent(event: MotionEvent): Boolean {
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                // 悬浮键盘平移不触发布局，按下时重新获取本次预览和长按选字的位置。
+                boundsValid = false
                 appearanceView.animate().cancel()
                 if (physicalKeyStyleEnabled) {
                     appearanceView.animate()

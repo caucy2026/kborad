@@ -63,8 +63,17 @@ class NumberKeyboard(
     val space: TextKeyView by lazy { findViewById(R.id.button_mini_space) }
     val `return`: ImageKeyView by lazy { findViewById(R.id.button_return) }
 
+    init {
+        backspace.contentDescription = context.getString(R.string.backspace)
+    }
+
     override fun onReturnDrawableUpdate(returnDrawable: Int) {
         `return`.img.imageResource = returnDrawable
+        `return`.contentDescription = if (returnDrawable == R.drawable.ic_baseline_done_24) {
+            context.getString(R.string.done)
+        } else {
+            null
+        }
     }
 
     @SuppressLint("MissingSuperCall")

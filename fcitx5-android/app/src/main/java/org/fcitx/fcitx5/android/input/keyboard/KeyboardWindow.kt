@@ -12,6 +12,7 @@ import android.view.inputmethod.EditorInfo
 import android.widget.FrameLayout
 import androidx.core.content.ContextCompat
 import androidx.transition.Slide
+import kotlinx.coroutines.Job
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.InputMethodEntry
@@ -51,7 +52,9 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     private val bar: KawaiiBarComponent by manager.must()
     private val returnKeyDrawable: ReturnKeyDrawableComponent by manager.must()
 
-    companion object : EssentialWindow.Key {}
+    companion object : EssentialWindow.Key {
+        private val CharacterModes = setOf(TextKeyboard.Name, TextKeyboard.FloatingName, DesktopKeyboard.Name)
+    }
 
     override val key: EssentialWindow.Key
         get() = KeyboardWindow
@@ -70,19 +73,29 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
 
     private lateinit var keyboardView: FrameLayout
+    private var characterLayout = KeyboardLayoutProfile.Legacy
+    private var layoutConfigJob: Job? = null
+    private var layoutIme: InputMethodEntry? = null
+    private var punctuationMapping: Map<String, String> = emptyMap()
+    private var desktopBottomInsetPx: Int? = null
+    private var desktopCapsLock = false
+
+    private fun createTextKeyboard(floating: Boolean): TextKeyboard {
+        val template = if (floating) TextKeyboard.FloatingLayout else TextKeyboard.Layout
+        return TextKeyboard(
+            context,
+            theme,
+            characterLayout.applyTo(template, 0, if (floating) listOf(0, 1, 1) else listOf(1, 1, 1),
+                floating = floating),
+            alwaysShowLanguageKey = floating,
+            // 本机普通和悬浮键盘沿用原生词语提示、短语和 Unicode 输入，远控保留直接提交。
+            directText = characterLayout.directText && inputView.overlayRequestId != null,
+            literalPunctuation = characterLayout.layout == KeyboardLayout.Zhuyin
+        )
+    }
 
     private val keyboards: HashMap<String, BaseKeyboard> by lazy {
         hashMapOf(
-            TextKeyboard.Name to TextKeyboard(context, theme),
-            TextKeyboard.FloatingName to TextKeyboard(
-                context,
-                theme,
-                TextKeyboard.FloatingLayout,
-                alwaysShowLanguageKey = true
-            ),
-            // The desktop layout is part of the same keyboard surface. Reusing the active
-            // theme keeps candidates, toolbar and keys in one coherent palette.
-            DesktopKeyboard.Name to DesktopKeyboard(context, theme),
             MinimalKeyboard.Name to MinimalKeyboard(
                 context,
                 theme,
@@ -124,32 +137,51 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     // This will be called EXACTLY ONCE
     override fun onCreateView(): View {
         keyboardView = context.frameLayout(R.id.keyboard_view)
+        val ime = fcitx.runImmediately { inputMethodEntryCached }
+        layoutIme = ime
+        characterLayout = KeyboardLayoutProfile.resolve(ime, service.engineKeyboardLayouts[ime.uniqueName])
         // Android may recreate InputView between two show requests while the IME process stays
         // alive. Build the first drawable frame from the user's retained desktop-mode choice;
         // attaching TextKeyboard here and switching asynchronously in onStartInput caused a
         // visible one-frame flash of the ordinary keyboard in remote-desktop clients.
-        attachLayout(presentationMode.layoutName)
+        attachLayout(presentationMode.layoutName, activate = false)
+        refreshEngineLayout(ime)
         return keyboardView
     }
 
     private fun detachCurrentLayout() {
         currentKeyboard?.also {
-            it.onDetach()
+            if (it.keyActionListener != null) it.onDetach()
             keyboardView.removeView(it)
             it.keyActionListener = null
             it.popupActionListener = null
         }
     }
 
-    private fun attachLayout(target: String) {
+    private fun attachLayout(target: String, activate: Boolean) {
+        if (target in CharacterModes) {
+            keyboards.getOrPut(target) {
+                when (target) {
+                    TextKeyboard.Name -> createTextKeyboard(false)
+                    TextKeyboard.FloatingName -> createTextKeyboard(true)
+                    else -> DesktopKeyboard(context, theme, characterLayout).also {
+                        it.capsLockEnabled = desktopCapsLock
+                    }
+                }
+            }
+        }
         currentKeyboardName = target
         currentKeyboard?.let {
-            it.keyActionListener = keyActionListener
-            it.popupActionListener = popupActionListener
+            if (activate) {
+                it.keyActionListener = keyActionListener
+                it.popupActionListener = popupActionListener
+            }
             keyboardView.apply { add(it, lParams(matchParent, matchParent)) }
-            it.onAttach()
+            if (activate) it.onAttach()
             it.onReturnDrawableUpdate(returnKeyDrawable.resourceId)
-            it.onInputMethodUpdate(fcitx.runImmediately { inputMethodEntryCached })
+            it.onPunctuationUpdate(punctuationMapping)
+            layoutIme?.let(it::onInputMethodUpdate)
+            if (it is DesktopKeyboard) desktopBottomInsetPx?.let(it::setSystemBottomInset)
         }
     }
 
@@ -164,7 +196,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                 Timber.d("Drop layout switch for retired KeyboardWindow: target=$target")
                 return@execute
             }
-            if (keyboards.containsKey(target)) {
+            if (target in CharacterModes || keyboards.containsKey(target)) {
                 if (remember && target != TextKeyboard.Name) {
                     lastSymbolType = target
                 }
@@ -176,7 +208,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                     return@execute
                 }
                 detachCurrentLayout()
-                attachLayout(target)
+                attachLayout(target, activate = windowManager.isAttached(this))
                 // Synchronize ordinary/desktop visual state as part of the layout transaction.
                 // Waiting for WindowManager.isAttached() leaves a race during IME rebinds and
                 // cross-display moves: TextKeyboard is already visible, but KawaiiBar can retain
@@ -194,6 +226,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
+        layoutIme?.let(::refreshEngineLayout)
         val targetLayout = when (presentationMode) {
             KeyboardPresentationMode.Desktop -> DesktopKeyboard.Name
             KeyboardPresentationMode.Minimal -> MinimalKeyboard.Name
@@ -311,6 +344,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         (currentKeyboard as? DesktopKeyboard)?.operationButtonCentersOnScreen()
 
     fun setDesktopSystemBottomInset(bottomInsetPx: Int) {
+        desktopBottomInsetPx = bottomInsetPx
         (currentKeyboard as? DesktopKeyboard)?.setSystemBottomInset(bottomInsetPx)
     }
 
@@ -336,16 +370,64 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     /** Permanently release every keyboard created for this InputView generation. */
     fun dispose() {
         taskGate.retire()
-        currentKeyboard?.onDetach()
+        layoutConfigJob?.cancel()
+        currentKeyboard?.takeIf { it.keyActionListener != null }?.onDetach()
         keyboards.values.forEach { it.dispose() }
         if (::keyboardView.isInitialized) keyboardView.removeAllViews()
     }
 
     override fun onImeUpdate(ime: InputMethodEntry) {
-        currentKeyboard?.onInputMethodUpdate(ime)
+        val changed = layoutIme?.uniqueName != ime.uniqueName
+        layoutIme = ime
+        if (!::keyboardView.isInitialized) return
+        applyImeLayout(ime, service.engineKeyboardLayouts[ime.uniqueName])
+        if (changed) refreshEngineLayout(ime)
+    }
+
+    private fun refreshEngineLayout(ime: InputMethodEntry) {
+        layoutConfigJob?.cancel()
+        val option = when (ime.uniqueName) {
+            "hangul" -> "Keyboard"
+            "chewing" -> "Layout"
+            else -> return
+        }
+        val generation = taskGate.captureGeneration()
+        layoutConfigJob = service.postFcitxJob {
+            val value = getAddonConfig(ime.addon).findByName("cfg")?.findByName(option)?.value
+            val active = layoutIme ?: return@postFcitxJob
+            if (!taskGate.canRun(generation) || active.uniqueName != ime.uniqueName) return@postFcitxJob
+            if (value == null) service.engineKeyboardLayouts.remove(ime.uniqueName)
+            else service.engineKeyboardLayouts[ime.uniqueName] = value
+            applyImeLayout(active, value)
+        }
+    }
+
+    private fun applyImeLayout(ime: InputMethodEntry, engineLayout: String?) {
+        val next = KeyboardLayoutProfile.resolve(ime, engineLayout)
+        if (next == characterLayout) {
+            currentKeyboard?.onInputMethodUpdate(ime)
+            return
+        }
+        characterLayout = next
+        val current = currentKeyboardName
+        val changeCurrent = current in CharacterModes
+        val attached = windowManager.isAttached(this)
+        if (changeCurrent) {
+            if (attached) popup.dismissAll()
+            detachCurrentLayout()
+        }
+        // 只替换有字符区的视图，数字和极简模式保留各自状态。
+        (keyboards[DesktopKeyboard.Name] as? DesktopKeyboard)?.let { desktopCapsLock = it.capsLockEnabled }
+        CharacterModes.forEach { keyboards.remove(it)?.dispose() }
+        if (changeCurrent) {
+            // 符号或候选窗口打开时，只准备键面，等键盘窗口真正挂载再接管输入。
+            attachLayout(current, activate = attached)
+            if (attached) notifyBarLayoutChanged()
+        } else currentKeyboard?.onInputMethodUpdate(ime)
     }
 
     override fun onPunctuationUpdate(mapping: Map<String, String>) {
+        punctuationMapping = mapping
         currentKeyboard?.onPunctuationUpdate(mapping)
     }
 
@@ -375,7 +457,9 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     // 1) the keyboard window was newly attached
     // 2) currently keyboard window is attached and switchLayout was used
     private fun notifyBarLayoutChanged() {
-        bar.onKeyboardLayoutSwitched(currentKeyboardName == NumberKeyboard.Name)
+        val isNumberKeyboard = currentKeyboardName == NumberKeyboard.Name
+        bar.onKeyboardLayoutSwitched(isNumberKeyboard)
+        inputView.updateFloatingHandleDescription(isNumberKeyboard)
         val nextDesktopMode = currentKeyboardName == DesktopKeyboard.Name
         desktopModeState.synchronize(nextDesktopMode) {
             // The InputView/candidate surface may have been recreated while the logical keyboard

@@ -16,6 +16,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.PixelFormat
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
@@ -62,6 +63,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.channels.consumeEach
 import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
+import org.fcitx.fcitx5.android.core.CapabilityFlag
 import org.fcitx.fcitx5.android.core.CapabilityFlags
 import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.core.FcitxEvent
@@ -72,6 +74,7 @@ import org.fcitx.fcitx5.android.core.KeyStates
 import org.fcitx.fcitx5.android.core.KeySym
 import org.fcitx.fcitx5.android.core.ScancodeMapping
 import org.fcitx.fcitx5.android.core.SubtypeManager
+import org.fcitx.fcitx5.android.core.minus
 import org.fcitx.fcitx5.android.daemon.FcitxConnection
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon
 import org.fcitx.fcitx5.android.data.InputFeedbacks
@@ -163,6 +166,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private var inputView: InputView? = null
     private var candidatesView: CandidatesView? = null
     private var inputViewGeneration = 0
+    private var editorGeneration = 0L
+    internal val engineKeyboardLayouts = mutableMapOf<String, String>()
     private var ownedResourcesReleased = false
 
     private val navbarMgr = NavigationBarManager()
@@ -184,8 +189,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private var capabilityFlags = CapabilityFlags.DefaultFlags
     private var outputRouteRequestId: Long? = null
 
-    internal fun selectOutputRoute(requestId: Long?) {
-        outputRouteRequestId = requestId.takeIf(KBoardOverlaySession::ownsPhysical)
+    private fun selectOutputRoute(requestId: Long?) {
+        outputRouteRequestId = requestId
     }
 
     private val selection = CursorTracker()
@@ -370,7 +375,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         clearPendingDesktopMouseMove()
         desktopMouseMoveSignal.close()
         cachedKeyEvents.evictAll()
-        showingDialog?.dismiss()
+        showingDialog?.second?.dismiss()
         showingDialog = null
         inputView?.dispose()
         inputViewHost?.removeAllViews()
@@ -400,6 +405,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     private fun handleFcitxEvent(event: FcitxEvent<*>) {
+        // 已关闭的覆盖层可能还有原生回调，不能让这些输入落入本机编辑框。
+        if (outputRouteRequestId != null && !KBoardOverlaySession.ownsPhysical(outputRouteRequestId) &&
+            (event is FcitxEvent.CommitStringEvent || event is FcitxEvent.KeyEvent ||
+                event is FcitxEvent.ClientPreeditEvent || event is FcitxEvent.DeleteSurroundingEvent)
+        ) return
         when (event) {
             is FcitxEvent.CommitStringEvent -> {
                 commitText(event.data.text, event.data.cursor)
@@ -412,7 +422,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                         FcitxKeyMapping.FcitxKey_BackSpace,
                         FcitxKeyMapping.FcitxKey_Return,
                         FcitxKeyMapping.FcitxKey_Left,
-                        FcitxKeyMapping.FcitxKey_Right
+                        FcitxKeyMapping.FcitxKey_Right,
+                        FcitxKeyMapping.FcitxKey_Up,
+                        FcitxKeyMapping.FcitxKey_Down,
+                        FcitxKeyMapping.FcitxKey_Escape
                     )
                     val overlayChord = it.states.ctrl || it.states.alt || it.states.meta
                     if (KBoardOverlaySession.ownsPhysical(outputRouteRequestId) &&
@@ -428,8 +441,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                         FcitxKeyMapping.FcitxKey_Return -> handleReturnKey()
                         FcitxKeyMapping.FcitxKey_Left -> handleArrowKey(KeyEvent.KEYCODE_DPAD_LEFT)
                         FcitxKeyMapping.FcitxKey_Right -> handleArrowKey(KeyEvent.KEYCODE_DPAD_RIGHT)
+                        FcitxKeyMapping.FcitxKey_Up, FcitxKeyMapping.FcitxKey_Down,
+                        FcitxKeyMapping.FcitxKey_Escape -> sendDesktopKeyPress(overlayKeyCode, it.states.metaState)
                         else -> if (it.unicode > 0) {
-                            commitText(Character.toString(it.unicode))
+                            commitText(String(Character.toChars(it.unicode)))
                         } else {
                             Timber.w("Unhandled Virtual KeyEvent: $it")
                         }
@@ -490,7 +505,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                     } else {
                         // no matching keyCode, commit character once on key down
                         if (!it.up && it.unicode > 0) {
-                            commitText(Character.toString(it.unicode))
+                            commitText(String(Character.toChars(it.unicode)))
                         } else {
                             Timber.w("Unhandled Fcitx KeyEvent: $it")
                         }
@@ -498,11 +513,13 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                 }
             }
             is FcitxEvent.ClientPreeditEvent -> {
-                updateComposingText(event.data)
+                if (outputRouteRequestId == null) updateComposingText(event.data)
             }
             is FcitxEvent.DeleteSurroundingEvent -> {
                 val (before, after) = event.data
-                handleDeleteSurrounding(before, after)
+                if (outputRouteRequestId != null) {
+                    KBoardOverlaySession.input("deleteCodePoints", arg1 = before, arg2 = after)
+                } else handleDeleteSurrounding(before, after)
             }
             is FcitxEvent.IMChangeEvent -> {
                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
@@ -670,8 +687,35 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     fun commitTextFrom(requestId: Long?, text: String, cursor: Int = -1) {
+        if (requestId != null && !KBoardOverlaySession.ownsPhysical(requestId)) return
         selectOutputRoute(requestId)
         commitText(text, cursor)
+    }
+
+    private fun keyboardTargetGuard(view: InputView): () -> Boolean {
+        val requestId = view.overlayRequestId
+        val enteredEditor = editorGeneration
+        val connection = currentInputConnection
+        val overlaySession = KBoardOverlaySession.physicalSessionFor(requestId)
+        // 跨屏会替换键盘视图，但可能复用同一个覆盖层请求编号。
+        return {
+            !ownedResourcesReleased && !view.isDisposed &&
+                if (requestId != null) {
+                    overlaySession != null && overlaySession == KBoardOverlaySession.physicalSessionFor(requestId)
+                } else {
+                    connection != null && inputView === view && enteredEditor == editorGeneration &&
+                        connection === currentInputConnection
+                }
+        }
+    }
+
+    internal fun postKeyboardJob(view: InputView, block: suspend FcitxAPI.(isCurrent: () -> Boolean) -> Unit) {
+        val stillTargetsEditor = keyboardTargetGuard(view)
+        postFcitxJob {
+            if (!stillTargetsEditor()) return@postFcitxJob
+            selectOutputRoute(view.overlayRequestId)
+            block(stillTargetsEditor)
+        }
     }
 
     fun beginVoiceComposing() {
@@ -781,7 +825,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             KeyState.Meta -> KeyEvent.KEYCODE_META_LEFT
             else -> return
         }
-        if (KBoardOverlaySession.ownsPhysical(overlayRequestId)) {
+        if (overlayRequestId != null) {
+            if (!KBoardOverlaySession.ownsPhysical(overlayRequestId)) return
             KBoardOverlaySession.input(
                 "key", arg1 = keyCode,
                 arg2 = if (down) KeyEvent.ACTION_DOWN else KeyEvent.ACTION_UP
@@ -822,10 +867,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
         val connection = currentInputConnection ?: return
         val downTime = SystemClock.uptimeMillis()
-        val metaState = KeyStates(*pressedDesktopModifiers.keys.toTypedArray()).metaState or
-            requestedMetaState
-        sendDownKeyEvent(downTime, keyCode, metaState, connection)
-        sendUpKeyEvent(downTime, keyCode, metaState, connection)
+        sendDownKeyEvent(downTime, keyCode, requestedMetaState, connection)
+        sendUpKeyEvent(downTime, keyCode, requestedMetaState, connection)
     }
 
     fun sendDesktopMouseMove(dx: Int, dy: Int, overlayRequestId: Long? = null) {
@@ -1210,7 +1253,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         callerUid: Int
     ): InputView {
         check(Looper.myLooper() == Looper.getMainLooper())
-        capabilityFlags = CapabilityFlags.DefaultFlags
+        // 物理覆盖层没有可接收预编辑的输入连接，由键盘面板展示组字，只向远端提交结果。
+        val overlayFlags = CapabilityFlags(CapabilityFlags.DefaultFlags.flags - CapabilityFlag.Preedit)
         val view = InputView(
             this, fcitx, ThemeManager.activeTheme, displayContext, requestId
         ).also { view ->
@@ -1221,18 +1265,20 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
                     inputType = android.text.InputType.TYPE_CLASS_TEXT
                     imeOptions = EditorInfo.IME_ACTION_NONE
                 },
-                CapabilityFlags.DefaultFlags
+                overlayFlags
             )
             view.showDesktopKeyboardForPhysicalOverlay(layoutName)
             view.onImeWindowShown()
         }
         postFcitxJob {
+            if (view.isDisposed || !KBoardOverlaySession.ownsPhysical(requestId)) return@postFcitxJob
+            selectOutputRoute(requestId)
             activate(callerUid, KEMI_REMOTE_PACKAGE)
             if (!KBoardOverlaySession.ownsPhysical(requestId)) {
                 deactivate(callerUid)
                 return@postFcitxJob
             }
-            setCapFlags(CapabilityFlags.DefaultFlags)
+            setCapFlags(overlayFlags)
             focus(true)
             // Physical Overlay renders the full virtual keyboard but never enters
             // onStartInputView(). Reapply bulk candidates for this native frontend
@@ -1260,7 +1306,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             }
             if (boundUid != callerUid) {
                 deactivate(callerUid)
+            } else {
+                setCapFlags(capabilityFlags)
             }
+            selectOutputRoute(null)
         }
     }
 
@@ -1510,6 +1559,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         Timber.d("onBindInput: uid=$uid pkg=$pkgName")
         postFcitxJob {
             // ensure InputContext has been created before focusing it
+            selectOutputRoute(null)
             activate(uid, pkgName)
         }
         if (firstBindInput) {
@@ -1556,6 +1606,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        editorGeneration += 1
         super.onStartInput(attribute, restarting)
         if (!KBoardOverlaySession.isOverlayEditor(attribute)) {
             window.window?.decorView?.display?.displayId?.let(
@@ -1576,6 +1627,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         val isNullType = attribute.isTypeNull()
         // wait until InputContext created/activated
         postFcitxJob {
+            selectOutputRoute(null)
             if (restarting) {
                 // when input restarts in the same editor, focus out to clear previous state
                 focus(false)
@@ -1914,10 +1966,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             focusOutIn()
         }
         hideStatusIcon()
-        showingDialog?.dismiss()
     }
 
     override fun onFinishInput() {
+        editorGeneration += 1
         super.onFinishInput()
         Timber.d("onFinishInput")
         cancelPendingTouchHideRequest()
@@ -1970,29 +2022,62 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         decorViewRef = null
     }
 
-    private var showingDialog: Dialog? = null
+    private var showingDialog: Pair<InputView, Dialog>? = null
 
-    fun showDialog(dialog: Dialog) {
-        if (ownedResourcesReleased) {
-            dialog.dismiss()
-            return
+    internal fun dismissKeyboardDialog(owner: InputView) {
+        val (view, dialog) = showingDialog ?: return
+        if (view !== owner) return
+        showingDialog = null
+        dialog.dismiss()
+    }
+
+    internal fun showKeyboardDialog(owner: InputView, dialog: Dialog) {
+        // 物理覆盖层有独立的显示屏和窗口，系统输入法窗口可能尚未挂载。
+        if (ownedResourcesReleased || owner.isDisposed || !owner.isShown) return
+        if (owner.overlayRequestId != null && !KBoardOverlaySession.ownsPhysical(owner.overlayRequestId)) return
+        val parentToken = owner.windowToken ?: return
+        val dialogWindow = dialog.window ?: return
+        val keepEditorFocus = owner.overlayRequestId != null || DesktopNavigationHideBridge.isCrossDisplayWindowShown
+        showingDialog?.second?.dismiss()
+        dialogWindow.attributes.apply {
+            token = parentToken
+            type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
         }
-        showingDialog?.dismiss()
-        dialog.window?.also {
-            it.attributes.apply {
-                token = decorView.windowToken
-                type = WindowManager.LayoutParams.TYPE_APPLICATION_ATTACHED_DIALOG
-            }
-            it.addFlags(
-                WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM or WindowManager.LayoutParams.FLAG_DIM_BEHIND
-            )
-            it.setDimAmount(styledFloat(android.R.attr.backgroundDimAmount))
+        // 跨屏弹窗一旦抢走副屏编辑框的焦点，关闭弹窗时系统会连同键盘一起收起。
+        val focusFlag = if (keepEditorFocus) WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+            else WindowManager.LayoutParams.FLAG_ALT_FOCUSABLE_IM
+        dialogWindow.addFlags(focusFlag or WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+        dialogWindow.setDimAmount(styledFloat(android.R.attr.backgroundDimAmount))
+
+        // 非焦点窗口默认允许外部点击穿透。用同一窗口令牌接住点击，只关闭弹窗。
+        val outside = if (keepEditorFocus) View(owner.themedContext).apply {
+            setOnClickListener { dialog.cancel() }
+        } else null
+        val manager = dialogWindow.windowManager
+        fun removeOutsideView() {
+            if (outside?.parent != null) manager.removeViewImmediate(outside)
         }
         dialog.setOnDismissListener {
-            showingDialog = null
+            removeOutsideView()
+            if (showingDialog?.second === dialog) showingDialog = null
         }
-        dialog.show()
-        showingDialog = dialog
+        try {
+            if (outside != null) {
+                manager.addView(outside, WindowManager.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT,
+                    WindowManager.LayoutParams.TYPE_APPLICATION_PANEL,
+                    WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE, PixelFormat.TRANSLUCENT
+                ).apply { token = parentToken })
+            }
+            dialog.show()
+            showingDialog = owner to dialog
+        } catch (e: WindowManager.BadTokenException) {
+            Timber.w(e, "键盘窗口已失效，取消显示输入法对话框")
+        } catch (e: WindowManager.InvalidDisplayException) {
+            Timber.w(e, "键盘所在屏幕已移除，取消显示输入法对话框")
+        } finally {
+            if (!dialog.isShowing) removeOutsideView()
+        }
     }
 
     @Suppress("ConstPropertyName")

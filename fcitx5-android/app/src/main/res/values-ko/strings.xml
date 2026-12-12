@@ -27,6 +27,9 @@
     <string name="next">다음</string>
     <string name="prev">이전</string>
     <string name="done">완료</string>
+    <string name="backspace">백스페이스</string>
+    <string name="move_floating_keyboard">플로팅 키보드 이동</string>
+    <string name="move_number_keyboard">숫자 키보드 드래그</string>
     <string name="setup_keyboard">키보드 설정 완료</string>
     <string name="setup_channel">설정 마법사</string>
     <string name="pinyin_dict">병음 사전</string>

@@ -109,7 +109,8 @@ class HorizontalCandidateComponent :
                     flexGrow = layoutFlexGrow
                 }
                 holder.itemView.setOnClickListener {
-                    inputView.service.postFcitxJob { select(holder.idx) }
+                    val index = holder.idx
+                    inputView.service.postKeyboardJob(inputView) { select(index) }
                 }
                 holder.itemView.setOnLongClickListener {
                     inputView.showCandidateActionMenu(holder.idx, holder.candidate.text, holder.ui.root)

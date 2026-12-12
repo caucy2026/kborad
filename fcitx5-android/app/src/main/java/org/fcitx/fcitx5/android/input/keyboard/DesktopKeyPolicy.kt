@@ -67,6 +67,7 @@ internal object DesktopKeyPolicy {
 
     /** Resolve the physical main key carried by a desktop shortcut action. */
     fun shortcutKeySym(action: KeyAction): KeySym? = when (action) {
+        is KeyAction.LayoutCharacterAction -> action.character.shortcutKey?.let { shortcutKeySym(it.toString()) }
         is KeyAction.FcitxKeyAction -> shortcutKeySym(action.act)
         is KeyAction.SymAction -> action.sym.takeIf {
             it.sym == FcitxKeyMapping.FcitxKey_space

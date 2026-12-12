@@ -1,5 +1,52 @@
 # fcitx5-android 移植到 V900 平板计划
 
+<a id="etoe-12lang-20261212"></a>
+
+## 2026-12-12 ETOE 多语言键盘构建与覆盖验证
+
+### 原生依赖
+
+本版把日语、韩语和注音引擎编入主 APK。首次隔离构建只准备了 `lib/` 下的子模块，并设置了 `KEMI_SUBMODULES_READY=1`。初始化因此被跳过，Anthy 和 Chewing 在 CMake 的 `add_subdirectory` 阶段找不到 `CMakeLists.txt`。即使不单独构建插件 APK，内置引擎也需要 `fcitx5-android/plugin/` 下的源码。
+
+常规检出让 `scripts/setup-local-native-deps.sh` 完成递归初始化即可。使用预置依赖的隔离目录时，从根仓库核对以下模块及其嵌套依赖，另保留原有的核心库依赖。仅在源码齐备时设置 `KEMI_SUBMODULES_READY=1`。复现本版时使用下表版本，后续版本以目标提交锁定的子模块为准。
+
+| 相对 `fcitx5-android/plugin/` 的路径 | 本版提交 |
+| --- | --- |
+| `anthy/src/main/cpp/anthy-cmake` | `627b94e` |
+| `anthy/src/main/cpp/anthy-cmake/anthy-unicode` | `44a1649` |
+| `anthy/src/main/cpp/fcitx5-anthy` | `84bf037` |
+| `chewing/src/main/cpp/fcitx5-chewing` | `ff8c71a` |
+| `hangul/src/main/cpp/fcitx5-hangul` | `487cd25` |
+
+### 构建、验签和装机
+
+在已准备 SDK、NDK、离线缓存和私有签名环境的 Linux 构建机上，从 `fcitx5-android/` 执行以下命令。本次使用常规 Release 配置，未传入内部批次语音授权资源。
+
+```bash
+./scripts/assemble-release-local.sh --offline --max-workers=4 --console=plain
+apksigner verify --verbose --print-certs build/kboard.apk
+sha256sum build/kboard.apk
+```
+
+验签确认仅一个签名者，v1、v2 均通过，平台证书 SHA-256 为 `c8a2e9bccf597c2fb6dc66bee293fc13f2fc47ec77bc6b2b0d52c11f51192ab8`。核对包名 `com.newlink.etoe.eboard`、版本 `1.4.14`（303）及 `arm64-v8a` 后再覆盖安装。在装机主机设置 `DEVICE` 为目标 ADB 序列号、`APK` 为已验签文件路径。
+
+```bash
+adb -s "$DEVICE" install -r "$APK"
+adb -s "$DEVICE" shell am force-stop com.newlink.etoe.eboard
+adb -s "$DEVICE" shell am start -W -n com.newlink.etoe.eboard/org.fcitx.fcitx5.android.ui.main.MainActivity
+adb -s "$DEVICE" shell settings get secure default_input_method
+adb -s "$DEVICE" shell pm path com.newlink.etoe.eboard
+```
+
+用 `adb -s "$DEVICE" shell sha256sum` 加上最后一条命令返回的 `base.apk` 路径，去掉 `package:` 前缀。两次构建沿用同一版本号，需通过文件哈希识别实测包。哈希对应当时的签名产物，重新构建时应与本次安装源文件比对。
+
+| 验证包 | 字节数 | APK SHA-256 |
+| --- | ---: | --- |
+| R2 双屏选择修复 | 60,558,012 | `4e7d71eabbb0496ae03d7ff395faf3728f590b68b54a6d3ef27c293f129d1b9d` |
+| R3 语言名称对齐，最终装机包 | 60,558,038 | `5918401162a6b1957ec9c3bd27987a826a8c1db32ec8a1608f00a9f39f743dfc` |
+
+R3 比 12 月 11 日数字键盘包增加 9,715 字节。两次设备回读哈希均与对应安装包一致。最终本地文件为 `release-output/etoe-12lang-20261212/ETOE-KBoard-1.4.14-303-12lang-r3-arm64-release.apk`。同目录 `pad-ui/r2-*` 记录三种模式及跨屏输入，`pad-ui/r3-before.png`、`r3-ready.png`、`r3-picker.png` 和 `r3-arabic.png` 记录对齐前后、切换弹窗及阿拉伯语输入。APK、构建清单和截图均为本地验证材料，不随源码提交。
+
 ## 2026-12-10 ETOE 海外听写构建与安装
 
 **构建内部批次包前，须向负责语音授权的内部人员申请 `WF_SECRET_KEY`。密钥原值、`wf.key` 文件和含密钥的 APK 均不得提交到 Git。**

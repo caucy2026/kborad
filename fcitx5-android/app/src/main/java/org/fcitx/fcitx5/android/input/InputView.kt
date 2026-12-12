@@ -93,6 +93,8 @@ class InputView(
 ) : BaseInputView(service, fcitx, theme, viewContext) {
 
     private var disposed = false
+    internal val isDisposed: Boolean
+        get() = disposed
     private var bottomGestureProbeActive = false
     private var bottomGestureProbeStartX = 0f
     private var bottomGestureProbeStartY = 0f
@@ -248,6 +250,16 @@ class InputView(
         isClickable = true
         setOnTouchListener(::onFloatingWindowHandleTouch)
     }
+
+    internal fun updateFloatingHandleDescription(isNumberKeyboard: Boolean) {
+        val description = if (isNumberKeyboard) {
+            R.string.move_number_keyboard
+        } else {
+            R.string.move_floating_keyboard
+        }
+        floatingWindowHandle.contentDescription = service.getString(description)
+    }
+
     private val floatingResizeButton = ToolButton(service, R.drawable.ic_resize_24, theme).apply {
         contentDescription = service.getString(R.string.resize_floating_keyboard)
         setOnClickListener { setFloatingResizeMode(!isFloatingResizeMode) }
@@ -1503,6 +1515,7 @@ class InputView(
     }
 
     fun onImeWindowHidden() {
+        service.dismissKeyboardDialog(this)
         kawaiiBar.cancelActiveVoice()
         imeWindowVisible = false
         keyboardWindow.onImeWindowHidden()

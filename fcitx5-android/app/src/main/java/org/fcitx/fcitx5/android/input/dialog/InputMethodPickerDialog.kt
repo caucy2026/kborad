@@ -5,13 +5,10 @@
 package org.fcitx.fcitx5.android.input.dialog
 
 import android.app.AlertDialog
-import android.content.Context
 import android.view.ViewGroup
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.FcitxAPI
-import org.fcitx.fcitx5.android.input.FcitxInputMethodService
+import org.fcitx.fcitx5.android.input.InputView
 import org.fcitx.fcitx5.android.utils.AppUtil
 import splitties.dimensions.dp
 import splitties.resources.styledDrawable
@@ -22,11 +19,9 @@ import splitties.views.recyclerview.verticalLayoutManager
 import splitties.views.topPadding
 
 object InputMethodPickerDialog {
-    suspend fun build(
-        fcitx: FcitxAPI,
-        service: FcitxInputMethodService,
-        context: Context
-    ): AlertDialog {
+    suspend fun build(fcitx: FcitxAPI, owner: InputView): AlertDialog {
+        val context = owner.themedContext
+        val service = owner.service
         val entries = InputMethodData.resolve(fcitx, service)
         val enabledIM = fcitx.inputMethodEntryCached.uniqueName
         val enabledIndex = entries.indexOfFirst { it.uniqueName == enabledIM }
@@ -44,7 +39,7 @@ object InputMethodPickerDialog {
                 adapter = InputMethodListAdapter(entries, enabledIndex) {
                     val (uniqueName, _, ime) = it
                     if (ime) service.switchInputMethod(uniqueName)
-                    else service.lifecycleScope.launch { fcitx.activateIme(uniqueName) }
+                    else service.postKeyboardJob(owner) { activateIme(uniqueName) }
                     dialog.dismiss()
                 }
                 styledDrawable(android.R.attr.dividerHorizontal)?.let {

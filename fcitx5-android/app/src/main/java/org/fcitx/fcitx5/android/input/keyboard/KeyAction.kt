@@ -20,7 +20,8 @@ sealed class KeyAction {
 
     data class SymAction(val sym: KeySym, val states: KeyStates = KeyStates.Virtual) : KeyAction()
 
-    data class CommitAction(val text: String) : KeyAction()
+    data class CommitAction(val text: String, val fromLayout: Boolean = false) : KeyAction()
+    internal data class LayoutCharacterAction(val character: LayoutCharacter) : KeyAction()
 
     data class CapsAction(val lock: Boolean) : KeyAction()
 
@@ -60,7 +61,7 @@ sealed class KeyAction {
 
     data class MoveSelectionAction(val start: Int = 0, val end: Int = 0) : KeyAction()
 
-    data class DeleteSelectionAction(val totalCnt: Int = 0) : KeyAction()
+    data class DeleteSelectionAction(val totalCnt: Int = 0, val cancelled: Boolean = false) : KeyAction()
 
     data class PickerSwitchAction(val key: PickerWindow.Key? = null) : KeyAction()
 

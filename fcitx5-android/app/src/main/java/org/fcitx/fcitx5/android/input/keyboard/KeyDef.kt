@@ -45,7 +45,7 @@ open class KeyDef(
             soundEffect: InputFeedbacks.SoundEffect = InputFeedbacks.SoundEffect.Standard
         ) : Appearance(percentWidth, variant, border, margin, viewId, soundEffect)
 
-        class AltText(
+        open class AltText(
             displayText: String,
             val altText: String,
             textSize: Float,

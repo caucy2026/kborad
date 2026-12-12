@@ -130,6 +130,8 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
 
     private fun resetState() {
         touchMovedOutside = false
+        // 桌面组合键也会在按下时消费手势，即使该键没有开启滑动。
+        gestureConsumed = false
         if (longPressEnabled) {
             longPressTriggered = false
             longPressJob?.cancel()
@@ -148,7 +150,6 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
             swipeYUnconsumed = 0f
             swipeTotalX = 0
             swipeTotalY = 0
-            gestureConsumed = false
         }
         // double tap state should be preserved on touch up
     }
@@ -173,7 +174,7 @@ open class CustomGestureView(ctx: Context) : FrameLayout(ctx) {
                 }
                 onTouchDownFeedback?.invoke(this, x, y)
                 dispatchGestureEvent(GestureType.Down, x, y)
-                if (longPressEnabled) {
+                if (longPressEnabled && !gestureConsumed) {
                     longPressJob?.cancel()
                     longPressJob = lifecycleScope.launch {
                         delay(longPressDelay.toLong())

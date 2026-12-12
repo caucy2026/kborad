@@ -6,14 +6,10 @@
 package org.fcitx.fcitx5.android.input.keyboard
 
 import androidx.core.content.ContextCompat
-import androidx.lifecycle.lifecycleScope
-import kotlinx.coroutines.launch
 import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
 import org.fcitx.fcitx5.android.input.broadcast.PreeditEmptyStateComponent
 import org.fcitx.fcitx5.android.input.candidates.horizontal.HorizontalCandidateComponent
-import org.fcitx.fcitx5.android.input.dependency.context
-import org.fcitx.fcitx5.android.input.dependency.fcitx
 import org.fcitx.fcitx5.android.input.dependency.inputMethodService
 import org.fcitx.fcitx5.android.input.dependency.inputView
 import org.fcitx.fcitx5.android.input.dialog.AddMoreInputMethodsPrompt
@@ -55,8 +51,6 @@ class CommonKeyActionListener :
         Stopped, Selection, Reset
     }
 
-    private val context by manager.context()
-    private val fcitx by manager.fcitx()
     private val service by manager.inputMethodService()
     private val inputView by manager.inputView()
     private val preeditState: PreeditEmptyStateComponent by manager.must()
@@ -72,61 +66,68 @@ class CommonKeyActionListener :
 
     private var backspaceSwipeState = Stopped
 
-    // there should be a new fcitx API for this
-    private suspend fun FcitxAPI.commitAndReset() {
-        if (inputMethodEntryCached.languageCode.startsWith("zh")) {
-            // Chinese: select 1st candidate, except prediction candidates
-            if (clientPreeditCached.isNotEmpty() || inputPanelCached.preedit.isNotEmpty()) {
-                // preedit not empty, maybe there are candidates to select ...
-                select(0)
-            }
-        } else {
-            // Other languages: commit preedit as-is
-            service.finishComposing()
+    private suspend fun FcitxAPI.commitAndReset(isCurrent: () -> Boolean, action: CommitAction? = null) {
+        val requestId = inputView.overlayRequestId
+        val panel = inputPanelCached
+        val preedit = clientPreeditCached.takeIf { it.isNotEmpty() } ?: panel.preedit
+        val ime = inputMethodEntryCached
+        // 快速短语和 Unicode 搜索使用辅助栏提示，字符应交给正在运行的引擎。
+        if (action?.fromLayout == true && panel.auxUp.isNotEmpty() && action.text.length == 1) {
+            val key = FcitxKeyAction(action.text)
+            sendKey(key.act, key.states.states, key.code)
+            return
         }
-        reset()
+        if (preedit.isNotEmpty()) {
+            when {
+                // 注音可能没有候选。日、韩语在覆盖层也没有本机编辑框可完成组字。
+                (ime.uniqueName == "chewing" && panel.auxUp.isEmpty()) ||
+                    ((ime.uniqueName == "anthy" || ime.uniqueName == "hangul") &&
+                        (requestId != null || clientPreeditCached.isEmpty())) -> {
+                    service.commitTextFrom(requestId, preedit.toString() + action?.text.orEmpty())
+                    reset()
+                    return
+                }
+                ime.languageCode.startsWith("zh") -> select(0)
+                requestId == null -> service.finishComposing()
+            }
+        }
+        if (action?.fromLayout != true || preedit.isNotEmpty()) reset()
+        if (action != null && isCurrent()) service.commitTextFrom(requestId, action.text)
     }
 
     private fun showInputMethodPicker() {
-        service.postFcitxJob {
-            val dialog = InputMethodPickerDialog.build(this, service, context)
-            service.lifecycleScope.launch {
-                service.showDialog(dialog)
-            }
+        val owner = inputView
+        service.postKeyboardJob(owner) { isCurrent ->
+            val dialog = InputMethodPickerDialog.build(this, owner)
+            if (isCurrent()) owner.service.showKeyboardDialog(owner, dialog)
         }
     }
 
     val listener by lazy {
         KeyActionListener { action, _ ->
             when (action) {
-                is FcitxKeyAction -> service.postFcitxJob {
-                    service.selectOutputRoute(inputView.overlayRequestId)
+                is FcitxKeyAction -> service.postKeyboardJob(inputView) {
                     sendKey(action.act, action.states.states, action.code)
                 }
-                is SymAction -> service.postFcitxJob {
-                    service.selectOutputRoute(inputView.overlayRequestId)
+                is SymAction -> service.postKeyboardJob(inputView) {
                     sendKey(action.sym, action.states)
                 }
                 is ModifierStateAction ->
                     service.sendDesktopModifierKeyState(
                         action.state, action.down, inputView.overlayRequestId
                     )
-                is DesktopKeyAction -> {
-                    if (DesktopKeyPolicy.shouldSendDirectly(
-                            action.sym.sym,
-                            preeditState.isEmpty,
-                            action.shortcutChord
-                        )) {
+                is DesktopKeyAction -> service.postKeyboardJob(inputView) {
+                    // 桌面退格、回车和快捷键与字符共用队列，避免跳过尚未提交的文字。
+                    val empty = preeditState.isEmpty && clientPreeditCached.isEmpty() &&
+                        inputPanelCached.preedit.isEmpty()
+                    if (DesktopKeyPolicy.shouldSendDirectly(action.sym.sym, empty, action.shortcutChord)) {
                         service.sendDesktopKeyPress(
                             action.sym.keyCode,
                             action.states.metaState,
                             inputView.overlayRequestId
                         )
                     } else {
-                        service.postFcitxJob {
-                            service.selectOutputRoute(inputView.overlayRequestId)
-                            sendKey(action.sym, action.states)
-                        }
+                        sendKey(action.sym, action.states)
                     }
                 }
                 is RemoteMouseMoveAction ->
@@ -139,38 +140,35 @@ class CommonKeyActionListener :
                     service.sendDesktopSystemKeyState(
                         action.keyCode, action.down, inputView.overlayRequestId
                     )
-                is CommitAction -> service.postFcitxJob {
-                    service.selectOutputRoute(inputView.overlayRequestId)
-                    commitAndReset()
-                    service.lifecycleScope.launch {
-                        service.commitTextFrom(inputView.overlayRequestId, action.text)
-                    }
+                is CommitAction -> service.postKeyboardJob(inputView) { isCurrent ->
+                    commitAndReset(isCurrent, action)
                 }
-                is QuickPhraseAction -> service.postFcitxJob {
-                    service.selectOutputRoute(inputView.overlayRequestId)
-                    commitAndReset()
-                    triggerQuickPhrase()
+                is KeyAction.LayoutCharacterAction -> error("未解析的字符键操作")
+                is QuickPhraseAction -> service.postKeyboardJob(inputView) { isCurrent ->
+                    commitAndReset(isCurrent)
+                    if (isCurrent()) triggerQuickPhrase()
                 }
-                is UnicodeAction -> service.postFcitxJob {
-                    service.selectOutputRoute(inputView.overlayRequestId)
-                    commitAndReset()
-                    triggerUnicode()
+                is UnicodeAction -> service.postKeyboardJob(inputView) { isCurrent ->
+                    commitAndReset(isCurrent)
+                    if (isCurrent()) triggerUnicode()
                 }
                 is LangSwitchAction -> {
                     when (langSwitchKeyBehavior) {
                         LangSwitchBehavior.Enumerate -> {
-                            service.postFcitxJob {
-                                if (enabledIme().size < 2) {
-                                    service.lifecycleScope.launch {
-                                        service.showDialog(AddMoreInputMethodsPrompt.build(context))
-                                    }
+                            val owner = inputView
+                            service.postKeyboardJob(owner) { isCurrent ->
+                                val count = enabledIme().size
+                                if (!isCurrent()) return@postKeyboardJob
+                                if (count < 2) {
+                                    val dialog = AddMoreInputMethodsPrompt.build(owner.themedContext)
+                                    owner.service.showKeyboardDialog(owner, dialog)
                                 } else {
                                     enumerateIme()
                                 }
                             }
                         }
                         LangSwitchBehavior.ToggleActivate -> {
-                            service.postFcitxJob {
+                            service.postKeyboardJob(inputView) {
                                 toggleIme()
                             }
                         }
@@ -207,11 +205,15 @@ class CommonKeyActionListener :
                     }
                 }
                 is DeleteSelectionAction -> {
+                    if (action.cancelled) {
+                        backspaceSwipeState = Stopped
+                        return@KeyActionListener
+                    }
                     when (backspaceSwipeState) {
                         Stopped -> {}
                         Selection -> service.deleteSelection()
                         Reset -> if (action.totalCnt < 0) { // swipe left
-                            service.postFcitxJob { reset() }
+                            service.postKeyboardJob(inputView) { reset() }
                         }
                     }
                     backspaceSwipeState = Stopped
@@ -228,10 +230,10 @@ class CommonKeyActionListener :
                 is SpaceLongPressAction -> {
                     when (spaceKeyLongPressBehavior) {
                         SpaceLongPressBehavior.None -> {}
-                        SpaceLongPressBehavior.Enumerate -> service.postFcitxJob {
+                        SpaceLongPressBehavior.Enumerate -> service.postKeyboardJob(inputView) {
                             enumerateIme()
                         }
-                        SpaceLongPressBehavior.ToggleActivate -> service.postFcitxJob {
+                        SpaceLongPressBehavior.ToggleActivate -> service.postKeyboardJob(inputView) {
                             toggleIme()
                         }
                         SpaceLongPressBehavior.ShowPicker -> showInputMethodPicker()

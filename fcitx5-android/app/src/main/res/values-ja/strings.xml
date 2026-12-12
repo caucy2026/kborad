@@ -32,6 +32,9 @@
     <string name="next">次</string>
     <string name="prev">前</string>
     <string name="done">完了</string>
+    <string name="backspace">バックスペース</string>
+    <string name="move_floating_keyboard">フローティングキーボードを移動</string>
+    <string name="move_number_keyboard">数字キーボードをドラッグ</string>
     <string name="setup_keyboard">キーボードセットアップの完了</string>
     <string name="setup_channel">セットアップウィザード</string>
     <string name="pinyin_dict">Pinyin 辞書</string>

@@ -144,6 +144,7 @@
     <string name="desktop_enter">Enter</string>
     <string name="return_previous_input_method">Return to previous input method</string>
     <string name="move_floating_keyboard">Move floating keyboard</string>
+    <string name="move_number_keyboard">Drag numeric keypad</string>
     <string name="resize_floating_keyboard">Resize floating keyboard</string>
     <string name="minimal_keyboard">Minimal keyboard</string>
     <string name="minimal_keyboard_return">Return to previous keyboard</string>

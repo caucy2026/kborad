@@ -228,9 +228,9 @@ class PickerPageUi(
                                 onPopupChangeFocus(view.id, event.x, event.y)
                             }
                             CustomGestureView.GestureType.Up -> {
-                                onPopupTrigger(view.id).also {
-                                    onPopupAction(PopupAction.DismissAction(view.id))
-                                }
+                                val triggered = !event.cancelled && onPopupTrigger(view.id)
+                                onPopupAction(PopupAction.DismissAction(view.id))
+                                triggered
                             }
                         }
                     }
@@ -278,7 +278,6 @@ class PickerPageUi(
         onPopupAction(triggerAction)
         val action = triggerAction.outAction as? FcitxKeyAction ?: return false
         onItemClick(action.act)
-        onPopupAction(PopupAction.DismissAction(viewId))
         return true
     }
 

@@ -25,6 +25,8 @@ import org.fcitx.fcitx5.android.data.InputFeedbacks
 import org.fcitx.fcitx5.android.input.keyboard.aquarium.DesktopAquariumView
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView.GestureType
 import org.fcitx.fcitx5.android.input.keyboard.CustomGestureView.OnGestureListener
+import org.fcitx.fcitx5.android.input.popup.PopupAction
+import org.fcitx.fcitx5.android.utils.NameLocalization
 import kotlin.math.roundToInt
 
 @SuppressLint("ViewConstructor")
@@ -34,24 +36,28 @@ class DesktopKeyboard private constructor(
     private val aquariumView: DesktopAquariumView,
     private val aquariumTransitionOverlay: ImageView,
     private val compositionHeader: FrameLayout,
-    private val touchpadView: DesktopTouchpadView
+    private val touchpadView: DesktopTouchpadView,
+    private val keyboardLayout: KeyboardLayoutProfile
 ) :
     BaseKeyboard(
         context,
         theme,
-        Layout,
+        keyboardLayout.applyTo(Layout, 2, listOf(1, 1, 1), desktop = true),
         compositionHeader,
         KeyVisualMetrics(horizontalMarginDp = 2, verticalMarginDp = 2, radiusDp = 8f),
         (DESKTOP_OPERATION_WATER_HEIGHT_DP * context.resources.displayMetrics.density).roundToInt()
     ) {
 
-    constructor(context: Context, theme: Theme) : this(
+    constructor(context: Context, theme: Theme) : this(context, theme, KeyboardLayoutProfile.Legacy)
+
+    internal constructor(context: Context, theme: Theme, keyboardLayout: KeyboardLayoutProfile) : this(
         context,
         theme,
         DesktopAquariumView(context),
         createAquariumTransitionOverlay(context),
         createHeader(context),
-        DesktopTouchpadView(context)
+        DesktopTouchpadView(context),
+        keyboardLayout
     )
 
     init {
@@ -182,8 +188,6 @@ class DesktopKeyboard private constructor(
         // physical-key rows remain at the proven 2026-08-27 size.
         private const val DESKTOP_TOUCHPAD_HEIGHT_DP = 272
         private const val DESKTOP_TOUCHPAD_MIN_HEIGHT_DP = 180
-        private const val DESKTOP_ACTIVE_LANGUAGE_COLOR = 0xFF4285F4.toInt()
-        private const val DESKTOP_KEY_TEXT_COLOR = 0xFFF4F8FC.toInt()
         // Warm destructive-key palette: visibly distinct from the blue-gray alphanumeric keys,
         // while remaining dark enough for the shared white legend and aquarium background.
         private const val DESKTOP_BACKSPACE_TOP_COLOR = 0xB06E3540.toInt()
@@ -245,9 +249,13 @@ class DesktopKeyboard private constructor(
                 textSize = 15f,
                 percentWidth = width,
                 variant = KeyDef.Appearance.Variant.Alternative,
-                border = KeyDef.Appearance.Border.On
+                border = KeyDef.Appearance.Border.On,
+                viewId = R.id.button_lang
             ),
-            setOf(KeyDef.Behavior.Press(KeyAction.LangSwitchAction))
+            setOf(
+                KeyDef.Behavior.Press(KeyAction.LangSwitchAction),
+                KeyDef.Behavior.LongPress(KeyAction.ShowInputMethodPickerAction)
+            )
         )
 
         // ── Layout: 6 rows, weights match kemi-bt-board globalKeyboardOverlay ──
@@ -284,7 +292,7 @@ class DesktopKeyboard private constructor(
             // Row 2: Tab Q-P [ ] \  (weightSum=15)
             listOf(
                 DesktopSymKey("Tab", FcitxKeyMapping.FcitxKey_Tab, 1.5f / 15f),
-                *"QWERTYUIOP".map { characterKey(it.toString(), 1f / 15f) }.toTypedArray(),
+                *KeyboardLayout.Qwerty.rows[0].map { characterKey(it.uppercase(), 1f / 15f) }.toTypedArray(),
                 shiftedSymbolKey("[", "{", 1f / 15f),
                 shiftedSymbolKey("]", "}", 1f / 15f),
                 shiftedSymbolKey("\\", "|", 1.5f / 15f)
@@ -293,7 +301,7 @@ class DesktopKeyboard private constructor(
             // proportionally across Caps, A-L and punctuation so this row has no dead gap.
             listOf(
                 DesktopSymKey("Caps", FcitxKeyMapping.FcitxKey_Caps_Lock, 1.8f / 12.8f),
-                *"ASDFGHJKL".map { characterKey(it.toString(), 1f / 12.8f) }.toTypedArray(),
+                *KeyboardLayout.Qwerty.rows[1].map { characterKey(it.uppercase(), 1f / 12.8f) }.toTypedArray(),
                 shiftedSymbolKey(";", ":", 1f / 12.8f),
                 shiftedSymbolKey("'", "\"", 1f / 12.8f)
             ),
@@ -301,7 +309,7 @@ class DesktopKeyboard private constructor(
             // squeezing it into half of the bottom row; this begins a familiar inverted-T pad.
             listOf(
                 DesktopModifierKey("Shift", 2.2f / 15f),
-                *"ZXCVBNM".map { characterKey(it.toString(), 1f / 15f) }.toTypedArray(),
+                *KeyboardLayout.Qwerty.rows[2].map { characterKey(it.uppercase(), 1f / 15f) }.toTypedArray(),
                 shiftedSymbolKey(",", "<", 1f / 15f),
                 shiftedSymbolKey(".", ">", 1f / 15f),
                 // The 1.26/1.40/1.14 split puts ↑ on the exact horizontal center of ↓ in the
@@ -444,9 +452,10 @@ class DesktopKeyboard private constructor(
     private val modifierStates = linkedSetOf<KeyState>()
     private val heldModifierKeys = linkedMapOf<TextKeyView, KeyState>()
     private val textKeys by lazy { allViews.filterIsInstance<TextKeyView>() }
-    private var capsLockEnabled = false
+    internal var capsLockEnabled = false
     private var currentImeName: String = ""
     private var currentImeLanguageCode: String = ""
+    private var currentImeDisplayName: String = ""
 
     fun sendEnterFromOperationBar() {
         onAction(KeyAction.SymAction(KeySym(FcitxKeyMapping.FcitxKey_Return)))
@@ -476,8 +485,10 @@ class DesktopKeyboard private constructor(
             if (action.sym.sym == FcitxKeyMapping.FcitxKey_Caps_Lock) {
                 capsLockEnabled = !capsLockEnabled
                 updateModifierKeys()
+                updateLetterKeys()
             }
-            val states = KeyStates(*modifierStates.toTypedArray())
+            // 组字引擎未消费时按虚拟键回传，避免桌面控制键只发送按下事件。
+            val states = KeyStates(*(modifierStates + KeyState.Virtual).toTypedArray())
             super.onAction(
                 KeyAction.DesktopKeyAction(
                     action.sym,
@@ -505,6 +516,27 @@ class DesktopKeyboard private constructor(
                 )
                 return
             }
+            if (action is KeyAction.LayoutCharacterAction || source == KeyActionListener.Source.Popup) return
+        }
+
+        val shifted = KeyState.Shift in modifierStates
+        if (action is KeyAction.LayoutCharacterAction) {
+            super.onAction(action.character.action(shifted, capsLockEnabled), source)
+            return
+        }
+        if (keyboardLayout.directText || keyboardLayout.layout == KeyboardLayout.Zhuyin) {
+            val text = when (action) {
+                is KeyAction.FcitxKeyAction -> if (source == KeyActionListener.Source.Popup) action.act
+                    else ShiftedSymbols[action.act]?.takeIf { shifted } ?: action.act
+                is KeyAction.SymAction -> " ".takeIf {
+                    keyboardLayout.directText && action.sym.sym == FcitxKeyMapping.FcitxKey_space
+                }
+                else -> null
+            }
+            if (text != null) {
+                super.onAction(KeyAction.CommitAction(text, fromLayout = true), source)
+                return
+            }
         }
 
         // In desktop English mode printable keys must behave like a physical keyboard. The
@@ -513,7 +545,9 @@ class DesktopKeyboard private constructor(
         // Chinese keeps the Fcitx path because its lowercase pinyin preedit and candidates are
         // intentional; Caps Lock overrides it so uppercase letters bypass Fcitx like a physical
         // keyboard instead of re-entering pinyin composition. Ctrl+Space stays the shortcut.
-        if (DesktopKeyPolicy.shouldSendPrintableDirectly(isChineseInputMethodActive(), capsLockEnabled)) {
+        if (currentImeName !in setOf("anthy", "hangul", "chewing") &&
+            DesktopKeyPolicy.shouldSendPrintableDirectly(isChineseInputMethodActive(), capsLockEnabled)
+        ) {
             val physicalSym = when (action) {
                 is KeyAction.FcitxKeyAction -> DesktopKeyPolicy.shortcutKeySym(action.act)
                 is KeyAction.SymAction -> action.sym.takeIf {
@@ -544,12 +578,11 @@ class DesktopKeyboard private constructor(
         }
         val transformed = when (action) {
             is KeyAction.FcitxKeyAction -> {
-                val shifted = KeyState.Shift in modifierStates
                 val label = ShiftedSymbols[action.act]?.takeIf { shifted }
                     ?: DesktopKeyPolicy.applyLetterCase(
                         action.act,
                         shifted,
-                        capsLockEnabled
+                        capsLockEnabled && currentImeName !in setOf("hangul", "chewing")
                     )
                 action.copy(act = label, states = states)
             }
@@ -607,28 +640,30 @@ class DesktopKeyboard private constructor(
     override fun onInputMethodUpdate(ime: InputMethodEntry) {
         currentImeName = ime.uniqueName
         currentImeLanguageCode = ime.languageCode
+        currentImeDisplayName = NameLocalization.imeName(ime.displayName)
         updateSpaceLanguageLabel()
     }
 
     private fun updateSpaceLanguageLabel() {
-        val chineseActive = isChineseInputMethodActive()
-        val langLabel = if (chineseActive) "拼 音" else "English"
+        val langLabel = currentImeDisplayName.ifEmpty { "English" }
         findViewById<View>(R.id.button_space)?.let { space ->
             (space as? TextKeyView)?.mainText?.setLayoutStableText(langLabel)
         }
-        textKeys.firstOrNull { key ->
-            (key.def as? KeyDef.Appearance.Text)?.displayText == "中/英"
-        }?.mainText?.let { languageText ->
-            val label = if (chineseActive) "中/英" else "英/中"
-            languageText.setLayoutStableText(
-                label,
-                intArrayOf(
-                    DESKTOP_ACTIVE_LANGUAGE_COLOR,
-                    DESKTOP_KEY_TEXT_COLOR,
-                    DESKTOP_KEY_TEXT_COLOR
-                )
-            )
+        findViewById<TextKeyView>(R.id.button_lang)?.let { languageKey ->
+            val label = currentImeLanguageCode.substringBefore('_').substringBefore('-').uppercase()
+            languageKey.mainText.setLayoutStableText(label.ifEmpty { "EN" })
+            languageKey.contentDescription = context.getString(R.string.choose_input_method)
         }
+    }
+
+    override fun onPopupAction(action: PopupAction) {
+        if (action is PopupAction.ShowKeyboardAction && action.keyboard is KeyDef.Popup.Keyboard.Explicit &&
+            (KeyState.Shift in modifierStates).xor(capsLockEnabled)
+        ) {
+            super.onPopupAction(action.copy(keyboard = KeyDef.Popup.Keyboard.Explicit(
+                action.keyboard.items.map { it.uppercase() }.toTypedArray()
+            )))
+        } else super.onPopupAction(action)
     }
 
     private fun isChineseInputMethodActive(): Boolean =
@@ -691,6 +726,7 @@ class DesktopKeyboard private constructor(
                 modifierStates.addAll(heldModifierKeys.values)
                 updateModifierKeys()
                 updateShortcutHints()
+                updateLetterKeys()
                 // Modifier observation must not consume the touch; CustomGestureView still owns
                 // pressed visuals, sound and multi-pointer dispatch.
                 false
@@ -753,7 +789,11 @@ class DesktopKeyboard private constructor(
             val label = (key.def as? KeyDef.Appearance.Text)?.displayText.orEmpty()
             // The desktop space reserves "English" as stable measure text, but the shortcut
             // table deliberately uses a single blank as the semantic space-key identifier.
-            val semanticLabel = if (key.id == R.id.button_space) " " else label
+            val semanticLabel = when {
+                key.id == R.id.button_space -> " "
+                key.def is LayoutCharacterAppearance -> key.def.character.shortcutKey?.uppercase().orEmpty()
+                else -> label
+            }
             key.setShortcutHint(hints[semanticLabel]?.let { context.getString(it) })
         }
     }
@@ -761,6 +801,12 @@ class DesktopKeyboard private constructor(
     private fun updateLetterKeys() {
         textKeys.forEach { key ->
             val appearance = key.def as? KeyDef.Appearance.Text ?: return@forEach
+            if (appearance is LayoutCharacterAppearance) {
+                key.mainText.text = appearance.character.display(
+                    KeyState.Shift in modifierStates, capsLockEnabled
+                ).toString()
+                return@forEach
+            }
             val label = appearance.displayText
             if (label.length == 1 && label[0].isLetter()) {
                 key.mainText.text = label.uppercase()

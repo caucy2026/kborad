@@ -130,6 +130,8 @@
     <string name="exit_desktop_keyboard">退出全鍵盤</string>
     <string name="minimal_keyboard">極簡鍵盤</string>
     <string name="minimal_keyboard_return">返回上一個鍵盤</string>
+    <string name="move_floating_keyboard">移動浮動鍵盤</string>
+    <string name="move_number_keyboard">拖曳數字鍵盤</string>
     <string name="minimal_keyboard_move">移動極簡鍵盤</string>
     <string name="minimal_keyboard_clipboard_empty">剪貼簿為空</string>
     <string name="desktop_enter">Enter</string>

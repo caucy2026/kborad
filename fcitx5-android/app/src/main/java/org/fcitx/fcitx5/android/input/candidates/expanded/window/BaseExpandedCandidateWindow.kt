@@ -104,7 +104,7 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
     val tabsAdapter by lazy {
         object : CandidateTabActionsAdapter(theme, false) {
             override fun onTriggerTabAction(id: Int) {
-                service.postFcitxJob { triggerCandidateListTabAction(id) }
+                service.postKeyboardJob(inputView) { triggerCandidateListTabAction(id) }
             }
         }
     }
@@ -112,7 +112,7 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
     val pinnedTabsAdapter by lazy {
         object : CandidateTabActionsAdapter(theme, true) {
             override fun onTriggerTabAction(id: Int) {
-                service.postFcitxJob { triggerCandidateListTabAction(id) }
+                service.postKeyboardJob(inputView) { triggerCandidateListTabAction(id) }
             }
         }
     }
@@ -178,7 +178,8 @@ abstract class BaseExpandedCandidateWindow<T : BaseExpandedCandidateWindow<T>> :
 
     fun bindCandidateUiViewHolder(holder: CandidateViewHolder) {
         holder.itemView.setOnClickListener {
-            service.postFcitxJob { select(holder.idx) }
+            val index = holder.idx
+            service.postKeyboardJob(inputView) { select(index) }
         }
         holder.itemView.setOnLongClickListener {
             inputView.showCandidateActionMenu(holder.idx, holder.candidate.text, holder.ui.root)
