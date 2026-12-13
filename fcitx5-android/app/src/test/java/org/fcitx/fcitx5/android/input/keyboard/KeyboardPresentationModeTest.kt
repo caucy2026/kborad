@@ -5,6 +5,26 @@ import org.junit.Test
 
 class KeyboardPresentationModeTest {
     @Test
+    fun `both alphabet layouts enter the horizontal panel directly`() {
+        for (layout in listOf(TextKeyboard.Layout, TextKeyboard.FloatingLayout)) {
+            val key = layout.last().filterIsInstance<LayoutSwitchKey>().single()
+            assertEquals("123", (key.appearance as KeyDef.Appearance.Text).displayText)
+            assertEquals("NumericPanel", key.to)
+        }
+    }
+
+    @Test
+    fun `editor class chooses system number layout independently of the manual panel`() {
+        for (floating in listOf(true, false)) {
+            for (type in listOf(2, 3, 8194)) {
+                assertEquals(NumberKeyboard.Name, KeyboardPresentationMode.editorLayout(type, floating))
+            }
+        }
+        assertEquals(TextKeyboard.Name, KeyboardPresentationMode.editorLayout(1, false))
+        assertEquals(TextKeyboard.FloatingName, KeyboardPresentationMode.editorLayout(1, true))
+    }
+
+    @Test
     fun `old fullscreen and invalid modes fall back to half screen keyboard`() {
         listOf(null, "legacy", "normal", "desktop").forEach {
             assertEquals(KeyboardPresentationMode.Normal, KeyboardPresentationMode.decode(it))
@@ -43,9 +63,17 @@ class KeyboardPresentationModeTest {
     }
 
     @Test
-    fun `new boot resets minimal but same boot preserves user choice`() {
-        assertEquals(KeyboardPresentationMode.Normal, KeyboardPresentationMode.startupMode("minimal", 5, 6))
-        assertEquals(KeyboardPresentationMode.Normal, KeyboardPresentationMode.startupMode("floating", 5, 6))
+    fun `first boot and reboot start with floating keyboard regardless of last mode`() {
+        assertEquals(KeyboardPresentationMode.Floating, KeyboardPresentationMode.startupMode("normal", -1, 0))
+        for (previous in listOf("normal", "minimal", "floating", "desktop")) {
+            assertEquals(KeyboardPresentationMode.Floating, KeyboardPresentationMode.startupMode(previous, 5, 6))
+        }
+    }
+
+    @Test
+    fun `same boot or unavailable boot count preserves docking and manual mode changes`() {
+        assertEquals(KeyboardPresentationMode.Normal, KeyboardPresentationMode.startupMode("normal", 6, 6))
+        assertEquals(KeyboardPresentationMode.Normal, KeyboardPresentationMode.startupMode("normal", 6, -1))
         assertEquals(KeyboardPresentationMode.Floating, KeyboardPresentationMode.startupMode("floating", 6, 6))
         assertEquals(KeyboardPresentationMode.Minimal, KeyboardPresentationMode.startupMode("minimal", 6, 6))
         assertEquals(KeyboardPresentationMode.Minimal, KeyboardPresentationMode.startupMode("minimal", 6, -1))

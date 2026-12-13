@@ -144,7 +144,7 @@ class CommonKeyActionListener :
                     service.selectOutputRoute(inputView.overlayRequestId)
                     commitAndReset()
                     service.lifecycleScope.launch {
-                        service.commitTextFrom(inputView.overlayRequestId, action.text)
+                        service.commitTextFrom(inputView.overlayRequestId, action.text, action.cursor)
                     }
                 }
                 is QuickPhraseAction -> service.postFcitxJob {

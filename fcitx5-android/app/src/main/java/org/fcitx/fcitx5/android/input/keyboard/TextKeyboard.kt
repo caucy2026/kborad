@@ -80,7 +80,7 @@ class TextKeyboard(
                 SpacerKey(0.04f)
             ),
             listOf(
-                LayoutSwitchKey("?123", PickerWindow.Key.Symbol.name, 0.08f),
+                LayoutSwitchKey("123", NumericPanelKeyboard.Name, 0.08f),
                 ImagePickerSwitchKey(
                     R.drawable.ic_baseline_tag_faces_24,
                     PickerWindow.Key.Emoji,
@@ -148,7 +148,7 @@ class TextKeyboard(
                 LanguageKey(0.14f),
                 SpaceKey(),
                 LayoutSwitchKey(
-                    "?123", PickerWindow.Key.Symbol.name, 0.14f,
+                    "123", NumericPanelKeyboard.Name, 0.14f,
                     border = KeyDef.Appearance.Border.Special,
                     viewId = R.id.button_punctuation
                 ),

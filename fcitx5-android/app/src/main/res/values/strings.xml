@@ -396,4 +396,10 @@
     <string name="voice_shortcut_commit_failed">The text field could not receive the voice result. Please try again.</string>
     <string name="voice_shortcut_connecting">Connecting to speech service — keep holding…</string>
     <string name="voice_shortcut_listening">Listening — release the shortcut to finish</string>
+    <string name="panel_symbols">#+=</string>
+    <string name="panel_space">Space</string>
+    <string name="panel_return_letters">Return to letters</string>
+    <string name="panel_hide_shortcuts">Hide shortcuts</string>
+    <string name="panel_number_pad">Number pad</string>
+    <string name="panel_action">Enter</string>
 </resources>

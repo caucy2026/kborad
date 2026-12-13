@@ -396,4 +396,10 @@
     <string name="voice_shortcut_commit_failed">输入框未能接收语音结果，请重试。</string>
     <string name="voice_shortcut_connecting">正在连接语音服务，请继续按住…</string>
     <string name="voice_shortcut_listening">正在聆听，松开快捷键结束</string>
+    <string name="panel_symbols">符号</string>
+    <string name="panel_space">空格</string>
+    <string name="panel_return_letters">返回字母键盘</string>
+    <string name="panel_hide_shortcuts">收起快捷符号</string>
+    <string name="panel_number_pad">数字九宫格</string>
+    <string name="panel_action">回车</string>
 </resources>

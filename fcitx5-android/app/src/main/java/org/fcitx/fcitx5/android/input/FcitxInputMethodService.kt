@@ -298,6 +298,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     private val navbarMgr = NavigationBarManager()
     private val inputDeviceMgr = InputDeviceManager { isVirtualKeyboard ->
+        if (!isVirtualKeyboard) inputView?.cancelFloatingCursor()
         if (!LaptopKeyboardPolicy.canUpdateEngine(nativeInputBound, candidateEditorVisible,
                 KBoardOverlaySession.isPhysicalOverlayActive)) return@InputDeviceManager
         postFcitxJob {
@@ -1800,6 +1801,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onStartInput(attribute: EditorInfo, restarting: Boolean) {
+        inputView?.cancelFloatingCursor()
         cancelCurrentVoiceInput()
         resetVoiceShortcut()
         voiceEscapeDevice = null
@@ -1887,6 +1889,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onStartInputView(info: EditorInfo, restarting: Boolean) {
         Timber.d("onStartInputView: restarting=$restarting")
+        val newShowOrEditor = shouldAvoidOnStart(candidateEditorVisible, restarting)
+        inputView?.cancelFloatingCursor()
         candidateEditorVisible = !info.isTypeNull()
         laptopMonitor?.refresh()
         candidatesView?.setLaptopMode(inputDeviceMgr.laptopMode, candidateEditorVisible)
@@ -1905,6 +1909,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             // because onStartInputView will always be called after onStartInput,
             // editorInfo and capFlags should be up-to-date
             inputView?.startInput(info, capabilityFlags, restarting)
+            if (newShowOrEditor && candidateEditorVisible && !inputDeviceMgr.laptopMode) {
+                inputView?.beginFloatingCursor(info) {
+                    currentInputConnection?.requestCursorUpdates(InputConnection.CURSOR_UPDATE_IMMEDIATE) == true
+                }
+            }
         } else {
             if (currentInputConnection?.monitorCursorAnchor() != true) {
                 if (!decorLocationUpdated) {
@@ -1927,6 +1936,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         candidatesEnd: Int
     ) {
         // onUpdateSelection can left behind when user types quickly enough, eg. long press backspace
+        if (oldSelStart != newSelStart || oldSelEnd != newSelEnd) inputView?.cancelFloatingCursor()
         cursorUpdateIndex += 1
         Timber.d("onUpdateSelection: old=[$oldSelStart,$oldSelEnd] new=[$newSelStart,$newSelEnd] cand=[$candidatesStart,$candidatesEnd]")
         handleCursorUpdate(
@@ -1967,6 +1977,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         // Android 12 may deliver queued session callbacks after replacement or onDestroy().
         // Retired services no longer own a candidate window; do not read anchor/window state.
         if (ownedResourcesReleased || contentViewRef == null || decorViewRef == null) return
+        if (inputDeviceMgr.isVirtualKeyboard) inputView?.onFloatingCursor(info)
         val bounds = info.getCharacterBounds(0)
         if (bounds != null) {
             // anchor to start of composing span instead of insertion mark if available
@@ -2219,6 +2230,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onFinishInput() {
+        inputView?.cancelFloatingCursor()
         voiceEditorActive = false
         cancelCurrentVoiceInput()
         resetVoiceShortcut()

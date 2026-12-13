@@ -9,10 +9,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.Matrix
 import android.graphics.drawable.ColorDrawable
 import android.graphics.drawable.GradientDrawable
 import android.graphics.Outline
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.util.Log
 import android.view.MotionEvent
@@ -20,6 +22,7 @@ import android.view.Surface
 import android.view.View
 import android.view.ViewOutlineProvider
 import android.view.WindowInsets
+import android.view.inputmethod.CursorAnchorInfo
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.ImageView
@@ -27,6 +30,7 @@ import androidx.annotation.Keep
 import androidx.annotation.RequiresApi
 import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.doOnPreDraw
 import androidx.core.view.updateLayoutParams
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.CapabilityFlags
@@ -115,6 +119,7 @@ class InputView(
     }
 
     override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN) cancelFloatingCursor()
         if (dispatchBlankKeyboardDrag(event)) return true
         val requestId = overlayRequestId
         if (requestId == null) return super.dispatchTouchEvent(event)
@@ -395,6 +400,8 @@ class InputView(
     private val desktopKeyboardMode: Boolean
         get() = desktopKeyboardModeState.enabled
     private var imeWindowVisible = false
+    private var cursorRequest: FloatingCursorRequest? = null
+    private var temporarilyMoved = false
     private var pendingDesktopKeyboardMode: Boolean? = null
     private var minimalKeyboardMode = false
     private var pendingMinimalKeyboardMode: Pair<Boolean, ToolButton?>? = null
@@ -770,10 +777,10 @@ class InputView(
                 bottomOfParent()
                 marginStart = dp(30)
             })
-            add(overlayInputMethodButton, lParams(dp(48), dp(48)) {
+            add(overlayInputMethodButton, lParams(dp(OVERLAY_PICKER_DP), dp(OVERLAY_PICKER_DP)) {
                 endOfParent()
                 bottomOfParent()
-                marginEnd = dp(30)
+                marginEnd = dp(OVERLAY_PICKER_MARGIN_DP)
             })
             add(overlayGestureHandle, lParams(dp(96), dp(3)) {
                 centerHorizontally()
@@ -887,6 +894,7 @@ class InputView(
     }
 
     fun setDesktopKeyboardMode(enabled: Boolean) {
+        if (enabled) cancelFloatingCursor()
         if (!inputViewHierarchyReady) {
             pendingDesktopKeyboardMode = enabled
             return
@@ -992,6 +1000,7 @@ class InputView(
     }
 
     fun setMinimalKeyboardMode(enabled: Boolean, voiceButton: ToolButton?) {
+        if (enabled) cancelFloatingCursor()
         if (!inputViewHierarchyReady) {
             pendingMinimalKeyboardMode = enabled to voiceButton
             return
@@ -1233,8 +1242,27 @@ class InputView(
         }
     }
 
+    private val floatingEndSpace: Int
+        get() = if (overlayRequestId != null) dp(OVERLAY_PICKER_DP) + dp(OVERLAY_PICKER_MARGIN_DP)
+        else dp(FLOATING_RESIZE_CORNER_SIZE_DP) - dp(FLOATING_RESIZE_CORNER_OFFSET_DP)
+
+    private val floatingWidthPercentRange: IntRange
+        get() = floatingWidthRange(resources.displayMetrics.widthPixels, dp(FLOATING_HANDLE_SIZE_DP),
+            floatingEndSpace, dp(4))
+
+    private fun fitFloatingFooter(panelWidth: Int) {
+        val size = floatingControlWidth(panelWidth, dp(FLOATING_HANDLE_SIZE_DP), floatingEndSpace, dp(4))
+        if (floatingWindowHandle.layoutParams.width == size) return
+        floatingWindowHandle.updateLayoutParams { width = size }
+        floatingResizeButton.updateLayoutParams { width = size }
+    }
+
     private fun updateFloatingKeyboardLayout() {
         resetDragFeedback()
+        if (!floatingKeyboard.getValue() || desktopKeyboardMode || minimalKeyboardMode) {
+            cancelFloatingCursor()
+            temporarilyMoved = false
+        }
         if (minimalKeyboardMode) {
             floatingWindowHandle.visibility = GONE
             floatingResizeButton.visibility = GONE
@@ -1249,7 +1277,7 @@ class InputView(
         val isFloating = floatingKeyboard.getValue() && !desktopKeyboardMode
         val width = if (isFloating) {
             resources.displayMetrics.widthPixels * floatingKeyboardWidthPercent.getValue()
-                .coerceIn(FLOATING_KEYBOARD_MIN_WIDTH_PERCENT, FLOATING_KEYBOARD_MAX_WIDTH_PERCENT) / 100
+                .coerceIn(floatingWidthPercentRange) / 100
         } else {
             matchParent
         }
@@ -1264,6 +1292,7 @@ class InputView(
         floatingResizeButton.visibility = if (isFloating) VISIBLE else GONE
         floatingHideKeyboardButton.visibility = if (isFloating) VISIBLE else GONE
         if (isFloating) {
+            fitFloatingFooter(width)
             floatingWindowHandle.bringToFront()
             floatingResizeButton.bringToFront()
             floatingHideKeyboardButton.bringToFront()
@@ -1281,7 +1310,7 @@ class InputView(
             // floating -> docked -> desktop in the same IME transition). Never apply floating
             // bounds to the new full-screen geometry.
             if (isFloating) {
-                restoreFloatingKeyboardPosition()
+                if (!temporarilyMoved) restoreFloatingKeyboardPosition()
             } else {
                 resetFloatingKeyboardPosition(translationY)
             }
@@ -1319,6 +1348,11 @@ class InputView(
                     )
                 }
                 view.parent.requestDisallowInterceptTouchEvent(false)
+                val moved = keyboardView.translationX.roundToInt() != floatingStartX.roundToInt() ||
+                        keyboardView.translationY.roundToInt() != floatingStartY.roundToInt()
+                if (!commitFloatingDrag(temporarilyMoved,
+                        event.actionMasked == MotionEvent.ACTION_UP && !floatingDragHadMultiplePointers,
+                        moved)) return true
                 if (keyboardView.translationY >= -dp(FLOATING_KEYBOARD_DOCK_THRESHOLD_DP)) {
                     keyboardWindow.selectFloatingKeyboard(false)
                 } else {
@@ -1372,9 +1406,10 @@ class InputView(
     }
 
     private fun resizeFloatingKeyboard(requestedWidth: Float, requestedHeight: Float) {
+        val range = floatingWidthPercentRange
         val width = requestedWidth.roundToInt().coerceIn(
-            resources.displayMetrics.widthPixels * FLOATING_KEYBOARD_MIN_WIDTH_PERCENT / 100,
-            resources.displayMetrics.widthPixels * FLOATING_KEYBOARD_MAX_WIDTH_PERCENT / 100
+            resources.displayMetrics.widthPixels * range.first / 100,
+            resources.displayMetrics.widthPixels * range.last / 100
         )
         val keyboardHeight = requestedHeight.roundToInt().coerceIn(
             keyboardHeightPx * FLOATING_KEYBOARD_MIN_HEIGHT_PERCENT / 100,
@@ -1382,6 +1417,7 @@ class InputView(
         )
         keyboardView.updateLayoutParams<LayoutParams> { this.width = width }
         preedit.ui.root.updateLayoutParams<LayoutParams> { this.width = width }
+        fitFloatingFooter(width)
         windowManager.view.updateLayoutParams { height = keyboardHeight - dp(FLOATING_HANDLE_HEIGHT_DP) }
         updateFloatingKeyboardPosition(keyboardView.translationX, keyboardView.translationY)
     }
@@ -1389,7 +1425,7 @@ class InputView(
     private fun saveFloatingKeyboardSize() {
         floatingKeyboardWidthPercent.setValue(
             (keyboardView.width * 100 / resources.displayMetrics.widthPixels)
-                .coerceIn(FLOATING_KEYBOARD_MIN_WIDTH_PERCENT, FLOATING_KEYBOARD_MAX_WIDTH_PERCENT)
+                .coerceIn(floatingWidthPercentRange)
         )
         floatingKeyboardHeightPercent.setValue(
             (windowManager.view.height * 100 / keyboardHeightPx)
@@ -1445,6 +1481,84 @@ class InputView(
         }
     }
 
+    private val canAvoidCursor: Boolean
+        get() = usesFloatingImeInsets && !minimalKeyboardMode && !isFloatingResizeMode &&
+                !KBoardOverlaySession.isPhysicalOverlayActive
+
+    internal fun cancelFloatingCursor() {
+        cursorRequest?.cancel()
+        cursorRequest = null
+    }
+
+    internal fun beginFloatingCursor(info: EditorInfo, request: () -> Boolean) {
+        cancelFloatingCursor()
+        if (!canAvoidCursor) return
+        if (temporarilyMoved) {
+            temporarilyMoved = false
+            restoreFloatingKeyboardPosition()
+        }
+        if (KBoardOverlaySession.isOverlayEditor(info) || info.initialSelStart < 0 ||
+            info.initialSelStart != info.initialSelEnd) return
+        val editor = DesktopNavigationHideBridge.editorDisplayId(context.applicationContext, info.packageName)
+            ?: return
+        if (editor < 0 || (display != null && display?.displayId != editor)) return
+        cursorRequest = FloatingCursorRequest(SystemClock.uptimeMillis(), editor, info.initialSelStart)
+        if (!request()) cancelFloatingCursor()
+    }
+
+    internal fun takeFloatingCursor(request: FloatingCursorRequest, now: Long, shown: Boolean): Boolean {
+        if (cursorRequest !== request) return false
+        cursorRequest = null
+        // Switching fields need not trigger onWindowShown again. Use the actual view state.
+        return request.consume(now) && shown
+    }
+
+    internal fun onFloatingCursor(info: CursorAnchorInfo) {
+        val request = cursorRequest ?: return
+        if (!request.matches(info.selectionStart, info.selectionEnd)) return
+        if (!canAvoidCursor) {
+            cancelFloatingCursor()
+            return
+        }
+        val x = info.insertionMarkerHorizontal
+        val points = floatArrayOf(x, info.insertionMarkerTop, x, info.insertionMarkerBottom)
+        val visible = info.insertionMarkerFlags and CursorAnchorInfo.FLAG_HAS_VISIBLE_REGION != 0
+        val matrix = info.matrix
+        val localMarkerCenter = if (Build.VERSION.SDK_INT == 31 && Build.DEVICE == "hi3781v730" &&
+            matrix.isAffine && !matrix.isIdentity && x >= 0 && points[1] >= 0) {
+            val values = FloatArray(9)
+            matrix.getValues(values)
+            if (values[Matrix.MSCALE_X] == 1f && values[Matrix.MSCALE_Y] == 1f &&
+                values[Matrix.MSKEW_X] == 0f && values[Matrix.MSKEW_Y] == 0f) {
+                FloatPosition(x, (points[1] + points[3]) / 2)
+            } else null
+        } else null
+        matrix.mapPoints(points)
+        // The first callback can precede measurement. Check the same request again at draw time:
+        // a touch, a new editor, a different display or a hide invalidates the pending move.
+        doOnPreDraw {
+            if (!takeFloatingCursor(request, SystemClock.uptimeMillis(), isShown) || !canAvoidCursor ||
+                keyboardView.width <= 0 || keyboardView.height <= 0) return@doOnPreDraw
+            val location = IntArray(2)
+            getLocationOnScreen(location)
+            val safe = cursorProtection(
+                request.editorDisplay, display?.displayId, visible,
+                points[0] - location[0], points[1] - location[1],
+                points[2] - location[0], points[3] - location[1], dp(48), dp(24)
+            ) ?: return@doOnPreDraw
+            // Start at the saved manual position even if the initial layout post is still queued.
+            restoreFloatingKeyboardPosition()
+            val panel = FloatBox(keyboardView.x, keyboardView.y,
+                keyboardView.x + keyboardView.width, keyboardView.y + keyboardView.height)
+            val target = floatingPosition(width, height, panel, safe, dp(8).toFloat(), localMarkerCenter)
+            if (target.x != panel.left || target.y != panel.top) {
+                temporarilyMoved = true
+                updateFloatingKeyboardPosition(target.x - keyboardView.left, target.y - keyboardView.top)
+            }
+        }
+        invalidate()
+    }
+
     private fun restoreFloatingKeyboardPosition() {
         if (!floatingKeyboard.getValue() || desktopKeyboardMode) {
             resetFloatingKeyboardPosition()
@@ -1462,6 +1576,7 @@ class InputView(
 
     private fun saveFloatingKeyboardPosition() {
         if (!floatingKeyboard.getValue() || desktopKeyboardMode) return
+        temporarilyMoved = false
         val panelLeft = (width - keyboardView.width) / 2f
         val minX = -panelLeft
         val maxX = panelLeft
@@ -1706,6 +1821,7 @@ class InputView(
     }
 
     fun onImeWindowHidden() {
+        cancelFloatingCursor()
         resetDragFeedback()
         imeWindowVisible = false
         keyboardWindow.onImeWindowHidden()
@@ -1746,8 +1862,8 @@ class InputView(
     }
 
     private companion object {
-        const val FLOATING_KEYBOARD_MIN_WIDTH_PERCENT = 35
-        const val FLOATING_KEYBOARD_MAX_WIDTH_PERCENT = 65
+        const val OVERLAY_PICKER_DP = 48
+        const val OVERLAY_PICKER_MARGIN_DP = 30
         const val FLOATING_KEYBOARD_MIN_HEIGHT_PERCENT = 70
         const val FLOATING_KEYBOARD_MAX_HEIGHT_PERCENT = 110
         const val FLOATING_POSITION_SCALE = 1000

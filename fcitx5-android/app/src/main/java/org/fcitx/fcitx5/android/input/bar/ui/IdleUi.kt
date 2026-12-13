@@ -168,6 +168,29 @@ class IdleUi(
         add(numberRow, lParams(matchParent, matchParent))
     }
 
+    private var numericShortcuts: View? = null
+
+    fun setNumericShortcuts(strip: View?) {
+        if (strip === numericShortcuts) return
+        numericShortcuts?.let { root.removeView(it) }
+        numericShortcuts = strip
+        strip?.let { root.addView(it, it.matchParent, it.matchParent) }
+        updateShortcutVisibility()
+    }
+
+    private fun updateShortcutVisibility() {
+        val number = currentState == State.NumberRow
+        val show = IdleUiVisibilityPolicy.showShortcuts(
+            numericShortcuts != null, voiceTranscript.visibility == View.VISIBLE, number
+        )
+        numericShortcuts?.visibility = if (show) View.VISIBLE else View.GONE
+        idleBody.visibility = when {
+            number -> View.GONE
+            show -> View.INVISIBLE
+            else -> View.VISIBLE
+        }
+    }
+
     fun privateMode(activate: Boolean = true) {
         if (activate == inPrivate) return
         inPrivate = activate
@@ -248,12 +271,14 @@ class IdleUi(
     fun showVoiceTranscript(text: CharSequence) {
         voiceTranscript.text = text
         voiceTranscript.visibility = View.VISIBLE
+        updateShortcutVisibility()
         animator.visibility = View.INVISIBLE
     }
 
     fun hideVoiceTranscript() {
         voiceTranscript.text = ""
         voiceTranscript.visibility = View.GONE
+        updateShortcutVisibility()
         updateAnimatorVisibility()
     }
 
@@ -333,6 +358,7 @@ class IdleUi(
             popup.dismissAll()
         }
         currentState = state
+        updateShortcutVisibility()
         if (voiceTranscript.visibility != View.VISIBLE) updateAnimatorVisibility()
         updateMenuButtonContentDescription()
         updateMenuButtonRotation(instant = !fromUser)

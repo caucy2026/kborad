@@ -14,7 +14,8 @@ internal object KeyboardDragHitTest {
         if (!view.getLocalVisibleRect(visible)) return false
         val location = IntArray(2)
         view.getLocationOnScreen(location)
-        visible.offset(location[0], location[1])
+        // getLocalVisibleRect includes the view's own scroll; its screen origin does not.
+        visible.offset(location[0] - view.scrollX, location[1] - view.scrollY)
         return rawX >= visible.left && rawX < visible.right &&
             rawY >= visible.top && rawY < visible.bottom
     }

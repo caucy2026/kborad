@@ -1,5 +1,33 @@
 # KBoard 输入法项目变更日志（cl）
 
+## 2026-12-13 - H730 平移输入框的悬浮键盘首次避让
+
+- 旧包平移定位 0/30。原生 EditText 在该机 Android 12 下使用 setX/setY 时，屏幕位置和控件矩阵均含平移，按系统算法重建的光标位置落在键盘外。相同位置的布局边距对照通过。
+- InputView.kt、FloatingCursorAvoidance.kt 仅针对 hi3781v730/API 31 纯平移增加备选位置估算，移动不能遮挡原报告保护区，保留首次定位、不持续跟随。FloatingCursorAvoidanceTest.kt 补充回归用例。IME 无法准确分离布局和平移，复杂布局仍可能误移或漏避，空间不足时不保证完全露出。
+- 221 构建 1.4.26/433 工程包，单测 208/208，lint 0 错误/165 警告。41% 宽度下平移 30/30、普通 60/60、显式定位 10/10；缩放开关 20/20、宽度变化 40/40。
+
+## 2026-12-13 - 悬浮键盘首次避让光标及横向缩放下限
+
+- 旧版只恢复手动位置，不检查是否遮住插入点。FcitxInputMethodService.kt、InputView.kt 和 FloatingCursorAvoidance.kt 在普通悬浮键盘弹出或切换输入框时单次请求定位，保护光标左右 48dp、上下 24dp；优先减少遮挡、缩短移动，距离相近时优先竖向。超时 200ms、屏幕不明或不同、定位不可用、用户操作时放弃。自动移动不保存、不触发贴底停靠，不跟随打字、滚动或同框移动。
+- 原 35% 最小宽度未给固定 112dp 的拖动区、112dp 的缩放键及右侧控件留足空间。FloatingKeyboardWidth.kt 和 InputView.kt 统一限制拖动缩放、保存和恢复，常规按右下角缩放手柄、远程覆盖层按输入法切换按钮及边距预留，最低 40%，最大仍为 65%，不改高度及手动贴底规则。
+- 65% 仍放不下时才等宽收窄底部拖动和缩放热区；按 1280–2560px、160–400dpi 抽样 3354 组宽度公式，未算出触区重叠。临时位置轻点或取消不提交；换框按实际视图与当前请求判断，不要求再次收到窗口显示通知。Android 回调没有请求编号，选区相同的迟到坐标不能绝对区分；无法取得可靠选区时跳过。
+
+## 2026-12-13 - 新开机默认悬浮，贴底仍回半屏
+
+- KeyboardPresentationMode.kt 的 startupMode 只把识别到新开机时的默认值从 Normal 改为 Floating。同一次开机（含进程重建）或无法获取开机计数时仍按原规则读取已保存模式。保留原位置、28dp 贴底松手停靠及其半屏状态保存、普通 IME 外部点击收起和远程覆盖层裁剪修复。覆盖安装不强制重置本次开机的选择。
+- KeyboardPresentationModeTest.kt 补充首次开机、跨开机、同次开机贴底及模式恢复用例。221 隔离工程原逻辑 10 项中 1 项失败（预期 Floating，实际 Normal），改后 :app:testDebugUnitTest 192 项通过，0 跳过。
+
+## 2026-12-12 - B 联排面板触摸修复（同版本工程回归包）
+
+- 上轮 100 轮基础压力测试通过，但另测有 3 个失败：悬浮符号栏滚动后从左侧回滑会误拖并贴底切回半屏，右侧快速回滑点括号实得 -1，半屏跨页零等待连点误进表情页。
+- KeyboardDragHitTest.kt 计算可见区域时扣除控件自身滚动量；NumericPanelKeyboard.kt 在快速滑动松手时按速度投影落点，减少惯性拦截下一次点击，普通面板按键在子控件分发结束后处理已确认的松手；KeyboardWindow.kt 将手动数字面板相关切换限定在本次 UP 分发结束时执行。保留原空白拖动算法、贴底阈值、长按退格和其他布局调度。新增 scripts/release/keyboard_numeric_regression.sh，对应 half-fast / float-left / float-fast 三组输入结果校验。
+- 221 独立工程目录，main e264932ab 加本地修改。:app:testDebugUnitTest 191 项通过，:app:lintRelease 0 错误 165 警告（新增 ClickableViewAccessibility，performClick 在子事件分发后调用），:app:assembleRelease 成功。1.4.26/433 arm64-v8a，平台签名 v1/v2/v3 通过，SHA256 68AE70608DCA8C6D6D27575DEC98F60E89351B4F50D3B424A48ABD751822B35A。非商城正式包。
+- 三项触摸回归及常规压力复测待解锁，暂不判定实机已修复。
+
+## 2026-12-12 - B 方案：26 键连排数字和符号面板（工程测试包）
+
+- 原半屏和悬浮的 ?123 都直达旧符号选择器。TextKeyboard、KeyboardWindow、KeyboardPresentationMode 现将手动 123 与数字/电话框分开；新增 NumericPanelKeyboard 和 NumericPanelState，横排可连续输入、12/34 进九宫格、分类条可横滑、符号上屏后回原字母布局。KeyAction 与 CommonKeyActionListener 透传括号光标；KawaiiBarComponent、IdleUi、IdleUiVisibilityPolicy 处理快捷条与语音转写互斥，新增中英文资源。
+
 ## 2026-12-10 - KBoard1.4.26正式上架（发布后外部复核待完成）
 
 - 用户明确“请正式发布”，最终证据汇总25项通过，2项已知失败及1项系统固定权限未测按明确单项接受保留；没有把例外写成测试通过。点击商城“保存并发布”后后台显示已上架1.4.26/433及正确三句说明，提示直接更新线上免审；1.4.27草稿此前已撤销。

@@ -6,6 +6,14 @@ import org.junit.Test
 
 class IdleUiVisibilityPolicyTest {
     @Test
+    fun shortcutsReplaceIdleControlsButNeverHideVoiceOrTheEditorNumberRow() {
+        assertTrue(IdleUiVisibilityPolicy.showShortcuts(true, false, false))
+        assertFalse(IdleUiVisibilityPolicy.showShortcuts(true, true, false))
+        assertFalse(IdleUiVisibilityPolicy.showShortcuts(true, false, true))
+        assertFalse(IdleUiVisibilityPolicy.showShortcuts(false, false, false))
+    }
+
+    @Test
     fun globalKeyboardStillShowsFreshClipboardSuggestion() {
         assertTrue(IdleUiVisibilityPolicy.showAnimator(desktopQuietMode = true, clipboard = true))
     }

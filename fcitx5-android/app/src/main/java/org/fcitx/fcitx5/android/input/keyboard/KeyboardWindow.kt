@@ -4,7 +4,6 @@
  */
 package org.fcitx.fcitx5.android.input.keyboard
 
-import android.text.InputType
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -32,7 +31,6 @@ import org.fcitx.fcitx5.android.input.wm.InputWindow
 import org.fcitx.fcitx5.android.input.wm.InputWindowManager
 import org.mechdancer.dependency.manager.must
 import splitties.views.dsl.core.add
-import splitties.views.dsl.core.frameLayout
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
 import timber.log.Timber
@@ -70,6 +68,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
 
     private lateinit var keyboardView: FrameLayout
+    private var finishingTap = false
+    private var numericSwitch: Runnable? = null
 
     private val keyboards: HashMap<String, BaseKeyboard> by lazy {
         hashMapOf(
@@ -93,7 +93,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                 onHide = service::requestHideSelfAfterTouch,
                 onDrag = inputView::onMinimalKeyboardDrag
             ),
-            NumberKeyboard.Name to NumberKeyboard(context, theme)
+            NumberKeyboard.Name to NumberKeyboard(context, theme),
+            NumericPanelKeyboard.Name to NumericPanelKeyboard(context, theme, bar::setNumericShortcuts)
         )
     }
     private var currentKeyboardName = ""
@@ -108,7 +109,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     private val keyActionListener = KeyActionListener { it, source ->
         if (it is KeyAction.LayoutSwitchAction) {
-            switchLayout(it.act)
+            requestSwitch(it.act, remember = true, fromTap = finishingTap)
         } else {
             commonKeyActionListener.listener.onKeyAction(it, source)
         }
@@ -120,7 +121,24 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
 
     // This will be called EXACTLY ONCE
     override fun onCreateView(): View {
-        keyboardView = context.frameLayout(R.id.keyboard_view)
+        keyboardView = object : FrameLayout(context) {
+            init { id = R.id.keyboard_view }
+
+            override fun dispatchTouchEvent(event: MotionEvent): Boolean {
+                if (event.actionMasked != MotionEvent.ACTION_UP) return super.dispatchTouchEvent(event)
+                finishingTap = true
+                val handled = try {
+                    super.dispatchTouchEvent(event)
+                } finally {
+                    finishingTap = false
+                }
+                // Don't remove a child mid-dispatch, or wait behind another queued DOWN.
+                val switch = numericSwitch
+                numericSwitch = null
+                switch?.run()
+                return handled
+            }
+        }
         // Android may recreate InputView between two show requests while the IME process stays
         // alive. Build the first drawable frame from the user's retained desktop-mode choice;
         // attaching TextKeyboard here and switching asynchronously in onStartInput caused a
@@ -151,6 +169,10 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     }
 
     fun switchLayout(to: String, remember: Boolean = true) {
+        requestSwitch(to, remember, fromTap = false)
+    }
+
+    private fun requestSwitch(to: String, remember: Boolean, fromTap: Boolean) {
         val requested = to.ifEmpty { lastSymbolType }
         if (requested == DesktopKeyboard.Name) {
             floatingMode = false
@@ -159,13 +181,14 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         }
         val target = KeyboardPresentationMode.resolveLayout(requested, floatingMode)
         val generation = taskGate.captureGeneration()
-        ContextCompat.getMainExecutor(service).execute {
+        val change = Runnable {
             if (!taskGate.canRun(generation)) {
                 Timber.d("Drop layout switch for retired KeyboardWindow: target=$target")
-                return@execute
+                return@Runnable
             }
             if (keyboards.containsKey(target)) {
-                if (remember && target != TextKeyboard.Name) {
+                if (remember && target != TextKeyboard.Name && target != TextKeyboard.FloatingName &&
+                    target != NumericPanelKeyboard.Name) {
                     lastSymbolType = target
                 }
                 if (target == currentKeyboardName) {
@@ -173,7 +196,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                     // the keyboard layout name is already correct. Reapply the actual mode before
                     // treating a same-layout request as a no-op.
                     notifyBarLayoutChanged()
-                    return@execute
+                    return@Runnable
                 }
                 detachCurrentLayout()
                 attachLayout(target)
@@ -191,19 +214,18 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
                 windowManager.attachWindow(PickerWindow.Key.Symbol)
             }
         }
+        if (fromTap && (target == NumericPanelKeyboard.Name || currentKeyboardName == NumericPanelKeyboard.Name)) {
+            numericSwitch = change
+        } else {
+            ContextCompat.getMainExecutor(service).execute(change)
+        }
     }
 
     override fun onStartInput(info: EditorInfo, capFlags: CapabilityFlags) {
         val targetLayout = when (presentationMode) {
             KeyboardPresentationMode.Desktop -> DesktopKeyboard.Name
             KeyboardPresentationMode.Minimal -> MinimalKeyboard.Name
-            else -> {
-            when (info.inputType and InputType.TYPE_MASK_CLASS) {
-                InputType.TYPE_CLASS_NUMBER -> NumberKeyboard.Name
-                InputType.TYPE_CLASS_PHONE -> NumberKeyboard.Name
-                else -> if (floatingMode) TextKeyboard.FloatingName else TextKeyboard.Name
-            }
-            }
+            else -> KeyboardPresentationMode.editorLayout(info.inputType, floatingMode)
         }
         switchLayout(targetLayout, remember = false)
     }
@@ -367,7 +389,8 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
     // 1) the keyboard window was newly attached
     // 2) currently keyboard window is attached and switchLayout was used
     private fun notifyBarLayoutChanged() {
-        bar.onKeyboardLayoutSwitched(currentKeyboardName == NumberKeyboard.Name)
+        bar.onKeyboardLayoutSwitched(currentKeyboardName == NumberKeyboard.Name ||
+                currentKeyboardName == NumericPanelKeyboard.Name)
         val nextDesktopMode = currentKeyboardName == DesktopKeyboard.Name
         desktopModeState.synchronize(nextDesktopMode) {
             // The InputView/candidate surface may have been recreated while the logical keyboard

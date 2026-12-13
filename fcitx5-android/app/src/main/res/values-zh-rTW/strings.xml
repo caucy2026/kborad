@@ -324,4 +324,10 @@
     <string name="emoji_skin_tone_type_6">🏿 深膚色 (Type-6)</string>
     <string name="hide_unsupported_emojis">隱藏不支援的表情</string>
     <string name="preferred_voice_input">首選語音輸入</string>
+    <string name="panel_symbols">符號</string>
+    <string name="panel_space">空格</string>
+    <string name="panel_return_letters">返回字母鍵盤</string>
+    <string name="panel_hide_shortcuts">收起快捷符號</string>
+    <string name="panel_number_pad">數字九宮格</string>
+    <string name="panel_action">換行</string>
 </resources>

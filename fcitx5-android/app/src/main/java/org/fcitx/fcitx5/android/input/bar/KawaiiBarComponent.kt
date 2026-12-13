@@ -1114,6 +1114,8 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         const val DESKTOP_VOICE_ICON_SIZE_DP = 32
     }
 
+    fun setNumericShortcuts(strip: View?) = idleUi.setNumericShortcuts(strip)
+
     fun onKeyboardLayoutSwitched(isNumber: Boolean) {
         isKeyboardLayoutNumber = isNumber
         evalIdleUiState()
