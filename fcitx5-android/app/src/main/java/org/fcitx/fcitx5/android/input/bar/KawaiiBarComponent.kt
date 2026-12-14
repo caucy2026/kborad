@@ -12,9 +12,7 @@ import android.net.Network
 import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.SystemClock
-import android.text.TextUtils
 import android.util.Size
-import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
@@ -24,7 +22,6 @@ import android.view.inputmethod.InlineSuggestion
 import android.view.inputmethod.InlineSuggestionsResponse
 import android.widget.Toast
 import android.widget.FrameLayout
-import android.widget.TextView
 import android.widget.ViewAnimator
 import android.widget.inline.InlineContentView
 import androidx.annotation.Keep
@@ -83,6 +80,7 @@ import org.fcitx.fcitx5.android.input.voice.IflytekAsrClient
 import org.fcitx.fcitx5.android.input.voice.VoicePermissionActivity
 import org.fcitx.fcitx5.android.input.voice.VoiceInputChecks
 import org.fcitx.fcitx5.android.input.voice.VoiceOutputRoutePolicy
+import org.fcitx.fcitx5.android.input.voice.VoiceShortcutPreviewView
 import org.fcitx.fcitx5.android.input.overlay.KBoardOverlaySession
 import org.mechdancer.dependency.DynamicScope
 import org.mechdancer.dependency.manager.must
@@ -140,6 +138,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private var desktopKeyboardMode: Boolean = false
     private var minimalKeyboardMode: Boolean = false
     private var desktopVoiceButton: ToolButton? = null
+    private var voicePreview: VoicePreview? = null
+
+    private class VoicePreview(
+        val view: VoiceShortcutPreviewView,
+        val place: (View?) -> Unit
+    )
 
     private val useDirectVoiceCommit: Boolean
         get() = VoiceOutputRoutePolicy.useDirectCommit(
@@ -147,18 +151,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             KBoardOverlaySession.ownsPhysical(inputView.overlayRequestId)
         )
 
-    private val desktopVoiceTranscript by lazy {
-        TextView(context).apply {
-            isSingleLine = true
-            ellipsize = TextUtils.TruncateAt.START
-            gravity = Gravity.CENTER
-            setPadding(dp(20), 0, dp(20), 0)
-            setTextColor(Color.WHITE)
-            textSize = 18f
+    private val desktopVoiceSlot by lazy {
+        FrameLayout(context).apply {
             setBackgroundColor(DESKTOP_VOICE_STATUS_BACKGROUND)
-            // Keep this overlay permanently measured. Voice feedback changes alpha only so the
-            // first press cannot request a new IME layout or move/resize the aquarium.
-            visibility = View.VISIBLE
+            // Keep the overlay measured in the fixed candidate slot across voice sessions.
             alpha = 0f
         }
     }
@@ -322,18 +318,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     fun setMinimalKeyboardMode(enabled: Boolean, button: ToolButton?) {
-        if (minimalKeyboardMode != enabled) {
-            voiceStartJob?.cancel()
-            voiceCommitJob?.cancel()
-            voiceStartJob = null
-            voiceCommitJob = null
-            if (asrClientDelegate.isInitialized()) {
-                cancelVoiceEditorPreview()
-                asrClient.cancel()
-            }
-            voicePressActive = false
-            hideVoiceFeedback()
-        }
+        if (minimalKeyboardMode != enabled) cancelOwnedVoiceInput()
         if (desktopVoiceButton !== button) {
             desktopVoiceButton?.apply {
                 visibility = View.GONE
@@ -348,6 +333,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     fun setDesktopKeyboardMode(enabled: Boolean) {
+        if (desktopKeyboardMode != enabled && voicePreview != null) cancelOwnedVoiceInput()
         desktopKeyboardMode = enabled
         // Global mode uses a fixed dark aquarium surface independent of the selected theme.
         // Rebind every visible candidate with high-contrast colors; leaving global mode clears
@@ -370,10 +356,6 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             // Build the ASR client while global mode is entering, not on the first voice DOWN.
             // This keeps Handler/OkHttp initialization out of the first interaction frame.
             asrClient.state
-        }
-        if (!enabled) {
-            desktopVoiceTranscript.text = ""
-            desktopVoiceTranscript.alpha = 0f
         }
         if (!enabled) {
             InputFeedbacks.setPhysicalKeyboardSoundSuppressed(false)
@@ -533,11 +515,13 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 }
                 when (state) {
                     IflytekAsrClient.State.Starting ->
-                        showVoiceFeedback(context.getString(R.string.voice_input_connecting))
+                        showVoiceStatus(R.string.voice_preview_connecting)
                     IflytekAsrClient.State.Listening ->
-                        showVoiceFeedback(context.getString(R.string.voice_input_listening))
-                    IflytekAsrClient.State.Finishing ->
-                        showVoiceFeedback(context.getString(R.string.voice_input_calibrating))
+                        showVoiceStatus(R.string.voice_preview_listening)
+                    IflytekAsrClient.State.Finishing -> {
+                        voicePreview?.view?.updateLevel(0f)
+                        showVoiceStatus(R.string.voice_preview_finishing)
+                    }
                     // Final/error/cancel callbacks own transcript cleanup. Hiding here races the
                     // final callback because IflytekAsrClient publishes Idle immediately before
                     // posting its corrected final text to the main thread.
@@ -546,7 +530,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             },
             onFinal = { text ->
                 if (disposed) return@IflytekAsrClient
-                showVoiceFeedback(text)
+                voicePreview?.view?.showTranscript(text)
                 voiceCommitJob?.cancel()
                 voiceCommitJob = service.lifecycleScope.launch {
                     delay(VOICE_FINAL_PREVIEW_MS)
@@ -558,7 +542,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     } else {
                         service.commitVoiceComposing(text)
                     }
-                    hideVoiceFeedback()
+                    hideVoiceFeedback(fade = true)
                 }
             },
             onError = { message ->
@@ -579,7 +563,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             onPartial = { text ->
                 if (disposed) return@IflytekAsrClient
                 if (!useDirectVoiceCommit) service.updateVoiceComposing(text)
-                showVoiceFeedback(text.ifEmpty { context.getString(R.string.voice_input_listening) })
+                voicePreview?.view?.showTranscript(text)
+            },
+            onAudioLevel = { level ->
+                voicePreview?.view?.updateLevel(level)
             }
         )
     }
@@ -589,17 +576,32 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         if (!useDirectVoiceCommit) service.cancelVoiceComposing()
     }
 
-    private fun showVoiceFeedback(text: CharSequence) {
-        if (minimalKeyboardMode) {
-            inputView.showMinimalVoiceTranscript(text)
-        } else if (desktopKeyboardMode) {
-            desktopVoiceTranscript.text = text
-            // The opaque overlay is already measured above the candidate animator. Alpha is a
-            // draw property only and therefore cannot start a layout/insets animation.
-            desktopVoiceTranscript.alpha = 1f
-        } else {
-            idleUi.showVoiceTranscript(text)
+    private fun startVoiceFeedback() {
+        removeVoicePreview()
+        val place: (View?) -> Unit = when {
+            minimalKeyboardMode -> inputView::setMinimalVoicePreview
+            desktopKeyboardMode -> ::setDesktopVoicePreview
+            else -> idleUi::setVoicePreview
         }
+        val textColor = when {
+            minimalKeyboardMode -> theme.candidateTextColor
+            desktopKeyboardMode -> Color.WHITE
+            else -> theme.keyTextColor
+        }
+        val preview = VoiceShortcutPreviewView(context, captionColor = textColor)
+        voicePreview = VoicePreview(preview, place)
+        showVoiceStatus(R.string.voice_preview_connecting)
+        place(preview)
+    }
+
+    private fun showVoiceStatus(message: Int) {
+        voicePreview?.view?.showStatus(context.getText(message))
+    }
+
+    private fun setDesktopVoicePreview(preview: View?) {
+        desktopVoiceSlot.removeAllViews()
+        preview?.let { desktopVoiceSlot.addView(it, it.matchParent, it.matchParent) }
+        desktopVoiceSlot.alpha = if (preview == null) 0f else 1f
     }
 
     private fun ToolButton.restoreDesktopVoiceRestStyle() {
@@ -623,16 +625,24 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         gestureHapticEnabled = false
     }
 
-    private fun hideVoiceFeedback() {
+    private fun hideVoiceFeedback(fade: Boolean = false) {
         service.releaseVoiceInput(this)
-        if (minimalKeyboardMode) {
-            inputView.showMinimalVoiceTranscript(null)
-        } else if (desktopKeyboardMode) {
-            desktopVoiceTranscript.text = ""
-            desktopVoiceTranscript.alpha = 0f
+        val preview = voicePreview ?: return
+        if (fade && preview.view.isShown) {
+            preview.view.updateLevel(0f)
+            preview.view.animate().alpha(0f).setDuration(200L).withEndAction {
+                if (voicePreview === preview) removeVoicePreview()
+            }.start()
         } else {
-            idleUi.hideVoiceTranscript()
+            removeVoicePreview()
         }
+    }
+
+    private fun removeVoicePreview() {
+        val preview = voicePreview ?: return
+        voicePreview = null
+        preview.view.animate().withEndAction(null).cancel()
+        preview.place(null)
     }
 
     private var voicePressActive = false
@@ -690,9 +700,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     // A new press supersedes an uncommitted preview from the previous session,
                     // but does not disturb the editor until the hold threshold is actually met.
                     cancelVoiceEditorPreview()
-                    showVoiceFeedback(
-                        context.getString(R.string.voice_input_connecting)
-                    )
+                    startVoiceFeedback()
                     voicePressActive = true
                     voiceStartJob = service.lifecycleScope.launch {
                         delay(VOICE_HOLD_START_DELAY_MS)
@@ -714,12 +722,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     when (asrClient.state) {
                         IflytekAsrClient.State.Idle -> {
                             cancelVoiceEditorPreview()
-                            hideVoiceFeedback()
+                            hideVoiceFeedback(fade = true)
                         }
                         IflytekAsrClient.State.Starting -> {
                             asrClient.cancel()
                             cancelVoiceEditorPreview()
-                            hideVoiceFeedback()
+                            hideVoiceFeedback(fade = true)
                             Toast.makeText(
                                 context,
                                 context.getString(R.string.voice_input_released_before_ready),
@@ -728,7 +736,6 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                         }
                         IflytekAsrClient.State.Listening,
                         IflytekAsrClient.State.Finishing -> {
-                            showVoiceFeedback(context.getString(R.string.voice_input_calibrating))
                             asrClient.stop()
                         }
                     }
@@ -920,7 +927,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                 if (ThemeManager.prefs.keyBorder.getValue()) Color.TRANSPARENT
                 else theme.barColor
             add(barAnimator, lParams(matchParent, matchParent))
-            add(desktopVoiceTranscript, lParams(matchParent, matchParent))
+            add(desktopVoiceSlot, lParams(matchParent, matchParent))
         }
     }
 
@@ -958,6 +965,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         if (disposed) return
         service.releaseVoiceInput(this)
         disposed = true
+        removeVoicePreview()
 
         clipboardTimeoutJob?.cancel()
         voiceCommitJob?.cancel()

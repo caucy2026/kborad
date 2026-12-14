@@ -10,6 +10,7 @@ import android.text.TextUtils
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import kotlinx.coroutines.CoroutineScope
@@ -63,7 +64,7 @@ class MinimalKeyboard private constructor(
 
     init {
         controls.statusText.setOnClickListener {
-            if (voiceTranscript.isNullOrBlank()) displayedEntry?.let {
+            if (voicePreview == null) displayedEntry?.let {
                 controls.onClipboard(it.text)
                 ClipboardManager.consumeSuggestion(it)
                 updateClipboard(null)
@@ -83,7 +84,7 @@ class MinimalKeyboard private constructor(
 
     private var attached = false
     private var attachmentScope: CoroutineScope? = null
-    private var voiceTranscript: CharSequence? = null
+    private var voicePreview: View? = null
     private var clipboardText: CharSequence = context.getString(R.string.clipboard)
     private var clipboardEntryText: String? = null
     private var displayedEntry: ClipboardEntry? = null
@@ -111,7 +112,7 @@ class MinimalKeyboard private constructor(
         ClipboardManager.removeOnUpdateListener(clipboardListener)
         attachmentScope?.cancel()
         attachmentScope = null
-        showVoiceTranscript(null)
+        setVoicePreview(null)
     }
 
     override fun dispose() {
@@ -119,18 +120,17 @@ class MinimalKeyboard private constructor(
         super.dispose()
     }
 
-    fun showVoiceTranscript(text: CharSequence?) {
-        voiceTranscript = text
-        controls.statusText.ellipsize = if (text.isNullOrBlank()) TextUtils.TruncateAt.END
-            else TextUtils.TruncateAt.START
-        controls.statusText.text = text?.takeIf { it.isNotBlank() } ?: clipboardText
-        controls.statusText.visibility = if (text.isNullOrBlank() && displayedEntry == null)
+    fun setVoicePreview(preview: View?) {
+        voicePreview?.let(controls.statusSlot::removeView)
+        voicePreview = preview
+        preview?.let { controls.statusSlot.addView(it, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT) }
+        updateClipboardStatus()
+    }
+
+    private fun updateClipboardStatus() {
+        controls.statusText.text = clipboardText
+        controls.statusText.visibility = if (voicePreview != null || displayedEntry == null)
             View.INVISIBLE else View.VISIBLE
-        controls.statusText.contentDescription = if (text.isNullOrBlank()) {
-            context.getString(R.string.clipboard)
-        } else {
-            text
-        }
     }
 
     private fun updateClipboard(entry: ClipboardEntry?) {
@@ -149,11 +149,12 @@ class MinimalKeyboard private constructor(
             delay(remaining)
             updateClipboard(null)
         }
-        showVoiceTranscript(voiceTranscript)
+        updateClipboardStatus()
     }
 
     private data class Controls(
         val root: LinearLayout,
+        val statusSlot: FrameLayout,
         val statusText: TextView,
         val voiceButton: ToolButton,
         val backButton: ToolButton,
@@ -240,10 +241,13 @@ class MinimalKeyboard private constructor(
                 contentDescription = context.getString(R.string.hide_keyboard)
                 setOnClickListener { onHide(it) }
             }
-            root.addView(status, LinearLayout.LayoutParams(0, context.dp(48), 1f))
+            val statusSlot = FrameLayout(context).apply {
+                addView(status, LayoutParams.MATCH_PARENT, LayoutParams.MATCH_PARENT)
+            }
+            root.addView(statusSlot, LinearLayout.LayoutParams(0, context.dp(48), 1f))
             root.addView(hide, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
             root.addView(drag, LinearLayout.LayoutParams(context.dp(48), context.dp(48)))
-            return Controls(root, status, voice, back, onClipboard)
+            return Controls(root, statusSlot, status, voice, back, onClipboard)
         }
     }
 }

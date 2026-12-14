@@ -404,7 +404,7 @@ class KeyboardWindow : InputWindow.SimpleInputWindow<KeyboardWindow>(), Essentia
         )
     }
 
-    fun showMinimalVoiceTranscript(text: CharSequence?) {
-        (currentKeyboard as? MinimalKeyboard)?.showVoiceTranscript(text)
+    fun setMinimalVoicePreview(preview: View?) {
+        (currentKeyboard as? MinimalKeyboard)?.setVoicePreview(preview)
     }
 }

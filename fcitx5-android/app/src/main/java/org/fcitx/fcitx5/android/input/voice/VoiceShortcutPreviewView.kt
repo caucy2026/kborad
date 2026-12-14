@@ -5,6 +5,8 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Canvas
+import android.graphics.Outline
+import android.graphics.Rect
 import android.graphics.drawable.GradientDrawable
 import android.text.Layout
 import android.text.SpannableString
@@ -13,6 +15,8 @@ import android.text.TextPaint
 import android.text.TextUtils
 import android.text.style.CharacterStyle
 import android.view.Gravity
+import android.view.View
+import android.view.ViewOutlineProvider
 import android.view.animation.AccelerateDecelerateInterpolator
 import android.view.animation.AnimationUtils
 import android.widget.FrameLayout
@@ -29,30 +33,53 @@ import kotlin.math.roundToInt
 @SuppressLint("ViewConstructor")
 internal class VoiceShortcutPreviewView(
     context: Context,
-    private val maximumWidth: Int
+    private val popupWidth: Int? = null,
+    captionColor: Int? = null
 ) : FrameLayout(context) {
     private val dark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK ==
         Configuration.UI_MODE_NIGHT_YES
     private val orb = VoiceShortcutOrbView(context)
     private val orbSize = context.dp(32)
-    private val insetStart = context.dp(7)
-    private val insetEnd = context.dp(21)
+    private val insetStart = context.dp(if (popupWidth == null) 8 else 7)
+    private val insetEnd = context.dp(if (popupWidth == null) 8 else 21)
     private val labelGap = context.dp(10)
-    private val fixedWidth = orbSize + insetStart + insetEnd + labelGap
+    private val pillHeight = context.dp(46)
+    private val cornerRadius = context.dp(24).toFloat()
+    private var fixedWidth = orbSize + insetStart + insetEnd + labelGap
+    private var availableWidth = popupWidth ?: 0
+    private var availableHeight = pillHeight
+    private var previewMeasured = false
+    private var shownWidth = 0
+    private val shownBounds = Rect()
     private val caption = VoiceShortcutCaption(
-        context, (maximumWidth - fixedWidth).coerceAtLeast(1),
-        if (dark) 0xfff3f5fb.toInt() else 0xff202535.toInt()
+        context, (availableWidth - fixedWidth).coerceAtLeast(1),
+        captionColor ?: if (dark) 0xfff3f5fb.toInt() else 0xff202535.toInt()
     )
-    private val pill = LinearLayout(context).apply {
+    private val shape = popupWidth?.let {
+        GradientDrawable().apply {
+            setColor(if (dark) 0xf42a2d3b.toInt() else 0xfbfafaff.toInt())
+            cornerRadius = this@VoiceShortcutPreviewView.cornerRadius
+            setStroke(context.dp(1), if (dark) 0x33ffffff else 0x24202f52)
+        }
+    }
+    private val pill = object : LinearLayout(context) {
+        override fun onDraw(canvas: Canvas) {
+            shape?.draw(canvas)
+        }
+    }.apply {
         orientation = LinearLayout.HORIZONTAL
         gravity = Gravity.CENTER_VERTICAL
         setPaddingRelative(insetStart, 0, insetEnd, 0)
-        background = GradientDrawable().apply {
-            setColor(if (dark) 0xf42a2d3b.toInt() else 0xfbfafaff.toInt())
-            cornerRadius = context.dp(24).toFloat()
-            setStroke(context.dp(1), if (dark) 0x33ffffff else 0x24202f52)
+        if (shape != null) {
+            setWillNotDraw(false)
+            clipToOutline = true
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(view: View, outline: Outline) {
+                    outline.setRoundRect(shape.bounds, cornerRadius)
+                }
+            }
+            elevation = context.dp(3).toFloat()
         }
-        elevation = context.dp(3).toFloat()
         addView(orb, LinearLayout.LayoutParams(orbSize, orbSize))
         addView(caption, LinearLayout.LayoutParams(0, LayoutParams.MATCH_PARENT, 1f).apply {
             marginStart = labelGap
@@ -67,7 +94,44 @@ internal class VoiceShortcutPreviewView(
     init {
         clipChildren = false
         clipToPadding = false
-        addView(pill, LayoutParams(0, context.dp(46), Gravity.CENTER))
+        addView(pill, LayoutParams(popupWidth ?: LayoutParams.MATCH_PARENT, pillHeight, Gravity.CENTER))
+    }
+
+    override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+        val measuredWidth = MeasureSpec.getSize(widthMeasureSpec)
+        val width = if (MeasureSpec.getMode(widthMeasureSpec) == MeasureSpec.UNSPECIFIED)
+            popupWidth ?: measuredWidth else minOf(popupWidth ?: measuredWidth, measuredWidth)
+        val height = if (MeasureSpec.getMode(heightMeasureSpec) == MeasureSpec.UNSPECIFIED) pillHeight
+            else minOf(pillHeight, MeasureSpec.getSize(heightMeasureSpec))
+        if (!previewMeasured || availableWidth != width || availableHeight != height) {
+            previewMeasured = true
+            availableWidth = width
+            availableHeight = height
+            val scale = minOf(1f, width.toFloat() / context.dp(120), height.toFloat() / pillHeight)
+            val iconSize = (orbSize * scale).roundToInt()
+            val start = (insetStart * scale).roundToInt()
+            val end = (insetEnd * scale).roundToInt()
+            val gap = (labelGap * scale).roundToInt()
+            fixedWidth = iconSize + start + end + gap
+            orb.layoutParams.width = iconSize
+            orb.layoutParams.height = iconSize
+            (caption.layoutParams as LinearLayout.LayoutParams).marginStart = gap
+            pill.setPaddingRelative(start, 0, end, 0)
+            pill.layoutParams.width = width
+            pill.layoutParams.height = height
+            caption.setViewportWidth((width - fixedWidth).coerceAtLeast(1))
+            removeCallbacks(updateWidth)
+            cancelWidthTransition()
+            desiredWidth = voiceShortcutPreviewWidth(caption.textWidth, fixedWidth, width)
+            targetWidth = desiredWidth
+            shownWidth = desiredWidth
+        }
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
+    }
+
+    override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
+        super.onLayout(changed, left, top, right, bottom)
+        setVisibleWidth(shownWidth)
     }
 
     fun showStatus(text: CharSequence) {
@@ -84,12 +148,12 @@ internal class VoiceShortcutPreviewView(
     fun updateLevel(level: Float) = orb.updateLevel(level)
 
     private fun showText(text: CharSequence, announce: Boolean) {
-        val textWidth = caption.update(text, announce) ?: return
+        if (!caption.update(text, announce)) return
         removeCallbacks(updateWidth)
-        desiredWidth = voiceShortcutPreviewWidth(textWidth, fixedWidth, maximumWidth)
+        desiredWidth = voiceShortcutPreviewWidth(caption.textWidth, fixedWidth, availableWidth)
         if (!isLaidOut) {
             targetWidth = desiredWidth
-            setPillWidth(targetWidth)
+            setVisibleWidth(targetWidth)
         } else if (announce || desiredWidth > targetWidth) {
             animateWidth(desiredWidth)
         } else if (desiredWidth < targetWidth) {
@@ -100,15 +164,13 @@ internal class VoiceShortcutPreviewView(
     private fun animateWidth(width: Int) {
         if (width == targetWidth) return
         targetWidth = width
-        widthTransition?.removeAllListeners()
-        widthTransition?.cancel()
-        widthTransition = null
-        val previousWidth = pill.layoutParams.width
+        cancelWidthTransition()
+        val previousWidth = shownWidth
         if (width == previousWidth) return
         val animation = ValueAnimator.ofInt(previousWidth, width).apply {
             duration = 210L
             interpolator = AccelerateDecelerateInterpolator()
-            addUpdateListener { setPillWidth(it.animatedValue as Int) }
+            addUpdateListener { setVisibleWidth(it.animatedValue as Int) }
             doOnEnd {
                 widthTransition = null
             }
@@ -117,22 +179,38 @@ internal class VoiceShortcutPreviewView(
         animation.start()
     }
 
-    private fun setPillWidth(width: Int) {
-        if (pill.layoutParams.width == width) return
-        pill.layoutParams = pill.layoutParams.apply { this.width = width }
+    private fun setVisibleWidth(width: Int) {
+        shownWidth = width
+        // Center the icon and caption together without changing the measured keyboard bar.
+        val unused = availableWidth - width
+        val rtl = pill.layoutDirection == LAYOUT_DIRECTION_RTL
+        val start = if (rtl) unused else 0
+        shownBounds.set(start, 0, start + width, availableHeight)
+        pill.translationX = if (rtl) -unused / 2f else unused / 2f
+        if (shape == null) {
+            pill.clipBounds = shownBounds
+        } else {
+            shape.bounds = shownBounds
+            pill.invalidateOutline()
+            pill.invalidate()
+        }
+    }
+
+    private fun cancelWidthTransition() {
+        widthTransition?.removeAllListeners()
+        widthTransition?.cancel()
+        widthTransition = null
     }
 
     override fun onDetachedFromWindow() {
         removeCallbacks(updateWidth)
-        widthTransition?.removeAllListeners()
-        widthTransition?.cancel()
-        widthTransition = null
+        cancelWidthTransition()
         super.onDetachedFromWindow()
     }
 }
 
 /** Keep a single shaped line so successive recognition results share the same moving glyphs. */
-private class VoiceShortcutCaption(context: Context, private val maxWidthPx: Int, color: Int) :
+private class VoiceShortcutCaption(context: Context, private var maxWidthPx: Int, color: Int) :
     FrameLayout(context) {
     private val label = TextView(context).apply {
         isSingleLine = true
@@ -149,22 +227,27 @@ private class VoiceShortcutCaption(context: Context, private val maxWidthPx: Int
     private var offset = 0f
     private var lastFrame = 0L
     private var reveal: ValueAnimator? = null
+    var textWidth = 0
+        private set
 
     init {
         addView(label, LayoutParams(1, LayoutParams.MATCH_PARENT, Gravity.START))
     }
 
-    fun update(text: CharSequence, announce: Boolean): Int? {
+    fun setViewportWidth(width: Int) {
+        maxWidthPx = width
+        updateOverflow()
+    }
+
+    fun update(text: CharSequence, announce: Boolean): Boolean {
         val previous = label.text
-        if (TextUtils.equals(previous, text)) return null
-        val lineWidth = ceil(Layout.getDesiredWidth(text, label.paint)).toInt()
+        if (TextUtils.equals(previous, text)) return false
+        textWidth = ceil(Layout.getDesiredWidth(text, label.paint)).toInt()
         val wasOverflowing = overflow > 0
-        overflow = (lineWidth - maxWidthPx).coerceAtLeast(0)
-        // A correction may remove the displayed tail. Keep the new tail inside the viewport.
-        offset = offset.coerceAtMost(overflow.toFloat())
+        updateOverflow()
         label.accessibilityLiveRegion =
             if (announce) ACCESSIBILITY_LIVE_REGION_POLITE else ACCESSIBILITY_LIVE_REGION_NONE
-        val childWidth = lineWidth.coerceAtLeast(1)
+        val childWidth = textWidth.coerceAtLeast(1)
         if (label.layoutParams.width != childWidth) {
             label.layoutParams = label.layoutParams.apply { width = childWidth }
         }
@@ -176,10 +259,16 @@ private class VoiceShortcutCaption(context: Context, private val maxWidthPx: Int
         } else {
             label.text = text
         }
+        invalidate()
+        return true
+    }
+
+    private fun updateOverflow() {
+        overflow = (textWidth - maxWidthPx).coerceAtLeast(0)
+        offset = offset.coerceAtMost(overflow.toFloat())
         if (offset >= overflow) lastFrame = 0L
         else if (lastFrame == 0L) lastFrame = AnimationUtils.currentAnimationTimeMillis()
         invalidate()
-        return lineWidth
     }
 
     private fun revealSuffix(text: CharSequence, start: Int): SpannableString {

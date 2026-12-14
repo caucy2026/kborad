@@ -1062,8 +1062,8 @@ class InputView(
         }
     }
 
-    fun showMinimalVoiceTranscript(text: CharSequence?) {
-        keyboardWindow.showMinimalVoiceTranscript(text)
+    fun setMinimalVoicePreview(preview: View?) {
+        keyboardWindow.setMinimalVoicePreview(preview)
     }
 
     fun minimalTouchableBounds(): android.graphics.Rect? {

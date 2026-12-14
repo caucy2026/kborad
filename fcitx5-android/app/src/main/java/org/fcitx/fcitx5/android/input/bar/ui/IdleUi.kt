@@ -5,7 +5,6 @@
 package org.fcitx.fcitx5.android.input.bar.ui
 
 import android.content.Context
-import android.text.TextUtils
 import android.transition.Slide
 import android.transition.TransitionManager
 import android.transition.TransitionSet
@@ -14,8 +13,8 @@ import android.view.Gravity
 import android.view.animation.AlphaAnimation
 import android.view.animation.AnimationSet
 import android.view.animation.TranslateAnimation
+import android.widget.FrameLayout
 import android.widget.Space
-import android.widget.TextView
 import android.widget.ViewAnimator
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.data.prefs.AppPrefs
@@ -100,13 +99,7 @@ class IdleUi(
     }
 
     val inlineSuggestionsBar = InlineSuggestionsUi(ctx)
-    private val voiceTranscript = TextView(ctx).apply {
-        isSingleLine = true
-        ellipsize = TextUtils.TruncateAt.START
-        gravity = Gravity.CENTER
-        setPadding(dp(16), 0, dp(16), 0)
-        setTextColor(theme.keyTextColor)
-        textSize = 18f
+    private val voicePreviewSlot = FrameLayout(ctx).apply {
         visibility = View.GONE
     }
     private var desktopQuietMode = false
@@ -156,7 +149,7 @@ class IdleUi(
             before(voiceSeparator)
             centerVertically()
         })
-        add(voiceTranscript, lParams(matchConstraints, matchParent) {
+        add(voicePreviewSlot, lParams(matchConstraints, matchParent) {
             after(menuButton)
             before(voiceSeparator)
             centerVertically()
@@ -181,7 +174,7 @@ class IdleUi(
     private fun updateShortcutVisibility() {
         val number = currentState == State.NumberRow
         val show = IdleUiVisibilityPolicy.showShortcuts(
-            numericShortcuts != null, voiceTranscript.visibility == View.VISIBLE, number
+            numericShortcuts != null, voicePreviewSlot.visibility == View.VISIBLE, number
         )
         numericShortcuts?.visibility = if (show) View.VISIBLE else View.GONE
         idleBody.visibility = when {
@@ -268,24 +261,18 @@ class IdleUi(
             if (active) R.string.stop_voice_input else R.string.start_voice_input
         )
     }
-    fun showVoiceTranscript(text: CharSequence) {
-        voiceTranscript.text = text
-        voiceTranscript.visibility = View.VISIBLE
+    fun setVoicePreview(preview: View?) {
+        voicePreviewSlot.removeAllViews()
+        preview?.let { voicePreviewSlot.addView(it, it.matchParent, it.matchParent) }
+        voicePreviewSlot.visibility = if (preview == null) View.GONE else View.VISIBLE
         updateShortcutVisibility()
-        animator.visibility = View.INVISIBLE
-    }
-
-    fun hideVoiceTranscript() {
-        voiceTranscript.text = ""
-        voiceTranscript.visibility = View.GONE
-        updateShortcutVisibility()
-        updateAnimatorVisibility()
+        if (preview == null) updateAnimatorVisibility() else animator.visibility = View.INVISIBLE
     }
 
     fun setDesktopQuietMode(enabled: Boolean) {
         desktopQuietMode = enabled
         menuButton.visibility = if (enabled) View.INVISIBLE else View.VISIBLE
-        if (voiceTranscript.visibility != View.VISIBLE) {
+        if (voicePreviewSlot.visibility != View.VISIBLE) {
             updateAnimatorVisibility()
         }
     }
@@ -359,7 +346,7 @@ class IdleUi(
         }
         currentState = state
         updateShortcutVisibility()
-        if (voiceTranscript.visibility != View.VISIBLE) updateAnimatorVisibility()
+        if (voicePreviewSlot.visibility != View.VISIBLE) updateAnimatorVisibility()
         updateMenuButtonContentDescription()
         updateMenuButtonRotation(instant = !fromUser)
     }
