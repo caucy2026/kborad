@@ -7,6 +7,7 @@ package org.fcitx.fcitx5.android.input
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.content.SharedPreferences
 import android.content.res.Configuration
 import android.graphics.Color
 import android.graphics.Matrix
@@ -1194,8 +1195,8 @@ class InputView(
         val maxX = width - centeredLeft - keyboardView.width
         val (minY, maxY) = minimalVerticalTranslationRange()
         context.getSharedPreferences("minimal_keyboard_position", Context.MODE_PRIVATE).edit()
-            .putInt(minimalPositionKey("x"), normalize(minimalSavedX, minX, maxX))
-            .putInt(minimalPositionKey("y"), normalize(minimalSavedY, minY, maxY))
+            .putPosition(minimalPositionKey("x"), minimalSavedX, minX, maxX)
+            .putPosition(minimalPositionKey("y"), minimalSavedY, minY, maxY)
             .apply()
     }
 
@@ -1205,10 +1206,8 @@ class InputView(
         val minX = -centeredLeft
         val maxX = width - centeredLeft - keyboardView.width
         val (minY, maxY) = minimalVerticalTranslationRange()
-        minimalSavedX = lerp(minX, maxX, prefs.getInt(minimalPositionKey("x"),
-            normalize(0f, minX, maxX)) / FLOATING_POSITION_SCALE.toFloat())
-        minimalSavedY = lerp(minY, maxY, prefs.getInt(minimalPositionKey("y"),
-            normalize(0f, minY, maxY)) / FLOATING_POSITION_SCALE.toFloat())
+        minimalSavedX = prefs.position(minimalPositionKey("x"), minX, maxX, 0f)
+        minimalSavedY = prefs.position(minimalPositionKey("y"), minY, maxY, 0f)
         updateMinimalKeyboardPosition(minimalSavedX, minimalSavedY)
     }
 
@@ -1569,8 +1568,9 @@ class InputView(
         val maxX = panelLeft
         val minY = -(height - keyboardView.height).toFloat()
         val maxY = 0f
-        val x = lerp(minX, maxX, floatingKeyboardPositionX.getValue() / FLOATING_POSITION_SCALE.toFloat())
-        val y = lerp(minY, maxY, floatingKeyboardPositionY.getValue() / FLOATING_POSITION_SCALE.toFloat())
+        val prefs = floatingKeyboardPositionX.sharedPreferences
+        val x = prefs.position(floatingKeyboardPositionX.key, minX, maxX, 0f)
+        val y = prefs.position(floatingKeyboardPositionY.key, minY, maxY, minY / 2f)
         updateFloatingKeyboardPosition(x, y)
     }
 
@@ -1582,18 +1582,25 @@ class InputView(
         val maxX = panelLeft
         val minY = -(height - keyboardView.height).toFloat()
         val maxY = 0f
-        floatingKeyboardPositionX.setValue(normalize(keyboardView.translationX, minX, maxX))
-        floatingKeyboardPositionY.setValue(normalize(keyboardView.translationY, minY, maxY))
+        floatingKeyboardPositionX.sharedPreferences.edit()
+            .putPosition(floatingKeyboardPositionX.key, keyboardView.translationX, minX, maxX)
+            .putPosition(floatingKeyboardPositionY.key, keyboardView.translationY, minY, maxY)
+            .apply()
     }
 
-    private fun normalize(value: Float, min: Float, max: Float): Int {
-        if (max <= min) return FLOATING_POSITION_SCALE / 2
-        return ((value - min) / (max - min) * FLOATING_POSITION_SCALE)
-            .roundToInt()
-            .coerceIn(0, FLOATING_POSITION_SCALE)
+    private fun SharedPreferences.Editor.putPosition(
+        key: String, value: Float, min: Float, max: Float
+    ): SharedPreferences.Editor {
+        val saved = KeyboardPosition.save(value, min, max)
+        return putInt(key, saved.legacy).putFloat("${key}_fraction", saved.fraction)
     }
 
-    private fun lerp(min: Float, max: Float, fraction: Float): Float = min + (max - min) * fraction
+    private fun SharedPreferences.position(key: String, min: Float, max: Float, default: Float): Float {
+        val legacy = runCatching { getInt(key, -1) }.getOrDefault(-1)
+        if (legacy < 0) return default
+        val fraction = runCatching { getFloat("${key}_fraction", Float.NaN) }.getOrDefault(Float.NaN)
+        return KeyboardPosition.restore(legacy, fraction, min, max)
+    }
 
     private fun updateKeyboardSize() {
         keyboardView.post { if (!disposed) updateMinimalBottomHandle() }
@@ -1866,7 +1873,6 @@ class InputView(
         const val OVERLAY_PICKER_MARGIN_DP = 30
         const val FLOATING_KEYBOARD_MIN_HEIGHT_PERCENT = 70
         const val FLOATING_KEYBOARD_MAX_HEIGHT_PERCENT = 110
-        const val FLOATING_POSITION_SCALE = 1000
         const val FLOATING_KEYBOARD_BOTTOM_OFFSET_DP = 0
         const val FLOATING_KEYBOARD_ELEVATION_DP = 8
         const val FLOATING_HANDLE_SIZE_DP = 112
