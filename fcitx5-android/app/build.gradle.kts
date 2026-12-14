@@ -21,7 +21,7 @@ android {
         // Lint 9.2 still reads this legacy model field for translation coverage.
         // Match the packaged locales; do not suppress MissingTranslation globally.
         @Suppress("DEPRECATION")
-        resourceConfigurations += listOf("en", "zh-rCN")
+        resourceConfigurations += listOf("en", "zh-rCN", "zh-rTW")
 
         @Suppress("UnstableApiUsage")
         externalNativeBuild {

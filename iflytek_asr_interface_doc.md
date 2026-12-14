@@ -14,7 +14,7 @@
 
 | 模式 | 典型 UI | 谁决定「一句话结束」 | `cloud_vad_eos`（本项目取值） |
 |------|---------|----------------------|------------------------------|
-| **按住说话** | 按下开麦 → 松手发送 | **客户端**：松手发 `--end--` | `60000`（拉长服务端 VAD，避免按住期间被断句关会话） |
+| **按住说话** | 按下开麦 → 松手发送 | 客户端在停顿时分段，松手提交整次文字 | `60000`（拉长服务端 VAD，避免按住期间被断句关会话） |
 | **自动聆听** | 开窗即开麦，说完自动提交 | **服务端云端 VAD** | `3000`（约 3 秒静音结束） |
 
 两种模式共用同一套 HTTP 鉴权 + WebSocket 协议，差异主要在：
@@ -152,7 +152,8 @@ ws://wsapi.xfyun.cn/v1/aiui?appid=<appid>&checksum=<checksum>&curtime=<curtime>&
 
 ```json
 {
-  "result_level": "plain",
+  "result_level": "complete",
+  "interact_mode": "continuous",
   "auth_id": "<MD5(wifiMac去冒号小写)>",
   "data_type": "audio",
   "aue": "raw",
@@ -212,11 +213,11 @@ ws://wsapi.xfyun.cn/v1/aiui?appid=<appid>&checksum=<checksum>&curtime=<curtime>&
 |------|------|
 | `code` | `≠0` → 会话错误 |
 | `action` | `started`：可开麦；`result`：识别结果 |
-| `data.text` | 当前识别文本（可能为空） |
-| `data.is_finish` | 云端认为「一句/一段」结束 |
-| `data.is_last` | 本连接最后一包；可关 WebSocket |
+| `data.text` | 完整模式为含 `sn`、`ws` 的分词对象，也兼容示例中的精简字符串 |
+| `data.is_finish` | 当前服务端会话的结束标记 |
+| `data.is_last` | 当前业务的最后一包，可能只结束一个识别段 |
 
-本项目**未依赖**：`sid`、`data.sub`、`result_id`、`json_args` 等（可记日志，非协议必需）。
+连续听写按 `sub=iat` 处理识别文字。每个 `ws` 词组选首选词，`pgs=rpl` 时按 `rg` 的起止序号替换，其他语义、合成包不参与拼接。每个有变化的中间结果都刷新两种入口的预览。参见[讯飞 WebSocket 协议](https://doc.iflyos.cn/aiui/sdk/more_doc/aiui_websocket.html)和[流式听写示例](https://doc.iflyos.cn/aiui/sdk/mobile_doc/flow_identification.html)。
 
 ### 4.5 结果语义建议
 
@@ -224,8 +225,8 @@ ws://wsapi.xfyun.cn/v1/aiui?appid=<appid>&checksum=<checksum>&curtime=<curtime>&
 
 | 事件 | 条件（示意） |
 |------|----------------|
-| `Partial(text, segmentEnd)` | 有文本；`segmentEnd = is_finish`（按住模式多段拼接用） |
-| `Final(text)` | `is_finish \|\| is_last`，且业务允许结束 |
+| `Partial(text, segmentEnd)` | 每次识别预览变化，包括按住时的分段校正 |
+| `Final(text)` | 已松手，收到会话结束标记、正常关闭或到达校准时限 |
 | `Error(msg)` | `code ≠ 0` 或鉴权/网络失败 |
 
 ---
@@ -266,9 +267,9 @@ cloud_vad_eos    = "60000"
   → HTTP 鉴权 + WS 连接
   → 收到 started → AudioRecord 开麦
   → 循环 sendAudio(PCM chunk)
-  → 服务端可能多次 is_finish=true（云端分段）
+  → 服务端可能多次返回识别段末包（text.ls 或 data.is_last）
        ※ 按住未松手：只当 Partial(segmentEnd=true)，拼到本地缓冲区
-       ※ 禁止当作 Final / 禁止关会话
+       ※ 此时只校准对应段，继续录音并按段顺序更新预览
 用户松手（有效）
   → stop AudioRecord
   → send("--end--")
@@ -283,14 +284,14 @@ cloud_vad_eos    = "60000"
    即使服务端偶发终态包，只要还没松手、还没进入「等 Final」，就不要往业务层抛「可发送」的 Final。
 
 2. **多段拼接**  
-   当 `is_finish=true` 且仍在按住：把当前 `text` 视为一段结束，追加到「已确认文案」，下一段 Partial 再刷新「当前段」。  
+   快捷键和软键盘共用一个按住会话和一个录音器。已有识别文字后，约 700 毫秒的相对安静会触发下一条识别连接的鉴权；已收到本句终态时，静音判定缩至约 250 毫秒。切换期间新采样的 PCM 按顺序暂存。收到新连接的 `started` 后，客户端才结束旧连接的音频输入，并向新连接补发暂存帧。握手失败且旧连接仍可用时，暂存帧转回旧连接；两条连接分别接收自己的校准结果，显示顺序按说话先后排列。
    展示文案 = `已确认 + 当前段`。
 
-3. **松手后才 sendEndFlag**  
-   `--end--` 表示客户端主动结束本次听写；与 `cloud_vad_eos=60000` 搭配，避免「还在按住就被 VAD 关掉」。
+3. **结束音频和提交文字**
+   每个连接收完本段音频后各自接收二进制 `--end--`。段间结束只更新预览，松手才结束录音并向输入框一次性提交。日志中的 `first_partial` 记录本段首次检测到声音至首条文字回包的耗时，`partial_delivered` 记录回包至 UI 回调的耗时。
 
 4. **短按**  
-   本项目：按住 &lt; 1s → 取消识别并提示「说话时间太短」，不进入 WAITING_FINAL。
+   快捷键在连接阶段松手会取消启动。松手时预览用 200 毫秒淡出，静音或太短而没有识别文本时安静结束，网络和麦克风故障继续提示。
 
 5. **取消**  
    本项目：上滑超过阈值 → `cancel`（关麦、关 WS、不提交文本）。

@@ -101,9 +101,9 @@ class IdleUi(
 
     val inlineSuggestionsBar = InlineSuggestionsUi(ctx)
     private val voiceTranscript = TextView(ctx).apply {
-        ellipsize = TextUtils.TruncateAt.END
+        isSingleLine = true
+        ellipsize = TextUtils.TruncateAt.START
         gravity = Gravity.CENTER
-        maxLines = 1
         setPadding(dp(16), 0, dp(16), 0)
         setTextColor(theme.keyTextColor)
         textSize = 18f

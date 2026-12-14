@@ -23,4 +23,9 @@
     </style>
 
     <style name="InputViewSnackbarTheme" parent="Theme.MaterialComponents.Light.NoActionBar" />
+
+    <style name="Theme.VoiceShortcutHint" parent="@android:style/Theme.Material.Light.Dialog.NoActionBar">
+        <item name="android:windowBackground">@drawable/voice_hint_card</item>
+        <item name="android:colorAccent">@color/voice_hint_accent</item>
+    </style>
 </resources>

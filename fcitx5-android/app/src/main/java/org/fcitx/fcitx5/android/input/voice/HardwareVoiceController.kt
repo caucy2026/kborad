@@ -6,24 +6,20 @@ import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.graphics.PixelFormat
-import android.graphics.drawable.GradientDrawable
+import android.graphics.Rect
+import android.os.Build
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
-import android.text.TextUtils
 import android.view.Gravity
-import android.view.View
+import android.view.WindowInsets
 import android.view.WindowManager
 import android.view.inputmethod.InputConnection
-import android.widget.Button
-import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.input.FcitxInputMethodService
+import splitties.dimensions.dp
 
 /** Service-owned voice session: works without showing/creating the soft keyboard view. */
 internal class HardwareVoiceController(private val service: FcitxInputMethodService) {
@@ -32,11 +28,9 @@ internal class HardwareVoiceController(private val service: FcitxInputMethodServ
     private var target: InputConnection? = null
     private var generation = 0
     private var permissionPromptAt = -5000L
-    private var panel: View? = null
+    private var panel: VoiceShortcutPreviewView? = null
+    private var fadingPanel = false
     private var manager: WindowManager? = null
-    private var status: TextView? = null
-    private var transcript: TextView? = null
-    private var wave: VoiceShortcutWaveView? = null
     private var screenReceiverRegistered = false
     private val screenReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) { cancel() }
@@ -46,7 +40,7 @@ internal class HardwareVoiceController(private val service: FcitxInputMethodServ
 
     fun start() {
         // A new deliberate hold supersedes a previous pending final result.
-        if (active) cancel()
+        if (active || panel != null) cancel()
         if (!service.canStartHardwareVoice()) {
             toast(service.getString(R.string.voice_shortcut_no_editor))
             return
@@ -78,8 +72,8 @@ internal class HardwareVoiceController(private val service: FcitxInputMethodServ
             return
         }
         try {
-            ContextCompat.registerReceiver(service, screenReceiver,
-                IntentFilter(Intent.ACTION_SCREEN_OFF), ContextCompat.RECEIVER_NOT_EXPORTED)
+            // SCREEN_OFF is a protected system broadcast, also on Android 12.
+            service.registerReceiver(screenReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
             screenReceiverRegistered = true
         } catch (_: RuntimeException) {
             cancel()
@@ -93,39 +87,37 @@ internal class HardwareVoiceController(private val service: FcitxInputMethodServ
             onStateChanged = { state ->
                 if (valid(session, connection)) {
                     when (state) {
-                        IflytekAsrClient.State.Starting -> status?.setText(R.string.voice_shortcut_connecting)
+                        IflytekAsrClient.State.Starting -> showStatus(R.string.voice_preview_connecting)
                         IflytekAsrClient.State.Listening -> {
-                            status?.setText(R.string.voice_shortcut_listening)
-                            wave?.listening = true
+                            showStatus(R.string.voice_preview_listening)
                             handler.removeCallbacks(timeout)
                             handler.postDelayed(timeout, 60_000)
                         }
                         IflytekAsrClient.State.Finishing -> {
-                            status?.setText(R.string.voice_input_calibrating)
-                            wave?.listening = false
+                            showStatus(R.string.voice_preview_finishing)
+                            panel?.updateLevel(0f)
                         }
                         IflytekAsrClient.State.Idle -> Unit // final/error owns cleanup
                     }
                 }
             },
             onFinal = { text ->
-                if (valid(session, connection)) {
-                    // Target/session rechecked immediately before the only editor write.
-                    if (text.isNotBlank()) {
-                        val committed = runCatching { connection.commitText(text, 1) }.getOrDefault(false)
-                        if (!committed) toast(service.getString(R.string.voice_shortcut_commit_failed))
-                    }
-                    cancel()
-                }
+                if (valid(session, connection)) finish(text, connection)
             },
             onError = { error ->
                 if (valid(session, connection)) {
-                    cancel()
-                    toast(VoiceInputChecks.error(service, error))
+                    if (isEmptyVoiceResult(error)) endSession(fade = true)
+                    else {
+                        cancel()
+                        toast(VoiceInputChecks.error(service, error))
+                    }
                 }
             },
             onPartial = { text ->
-                if (valid(session, connection)) transcript?.text = text
+                if (valid(session, connection) && !fadingPanel) panel?.showTranscript(text)
+            },
+            onAudioLevel = { level ->
+                if (session == generation) panel?.updateLevel(level)
             })
         client = asr
         asr.start() // same authentication, timeouts, recording and cleanup as touch voice
@@ -142,20 +134,27 @@ internal class HardwareVoiceController(private val service: FcitxInputMethodServ
 
     fun release() = stop()
 
+    private fun finish(text: String, connection: InputConnection) {
+        if (text.isNotBlank() && !runCatching { connection.commitText(text, 1) }.getOrDefault(false)) {
+            toast(service.getString(R.string.voice_shortcut_commit_failed))
+        }
+        endSession(fade = true)
+    }
+
     private fun stop() {
         handler.removeCallbacks(timeout)
-        wave?.listening = false
+        panel?.updateLevel(0f)
+        fadePanel()
         when (client?.state) {
-            IflytekAsrClient.State.Starting -> cancel()
-            IflytekAsrClient.State.Listening -> {
-                status?.setText(R.string.voice_input_calibrating)
-                client?.stop()
-            }
+            IflytekAsrClient.State.Starting -> endSession(fade = true)
+            IflytekAsrClient.State.Listening -> client?.stop()
             else -> Unit
         }
     }
 
-    fun cancel() {
+    fun cancel() = endSession(fade = false)
+
+    private fun endSession(fade: Boolean) {
         generation++
         target = null
         handler.removeCallbacks(timeout)
@@ -165,71 +164,79 @@ internal class HardwareVoiceController(private val service: FcitxInputMethodServ
             runCatching { service.unregisterReceiver(screenReceiver) }
             screenReceiverRegistered = false
         }
-        wave?.listening = false
-        panel?.let { view -> runCatching { manager?.removeViewImmediate(view) } }
-        panel = null
-        manager = null
-        status = null
-        transcript = null
-        wave = null
+        if (fade) fadePanel() else removePanel()
         service.releaseVoiceInput(this)
     }
 
+    private fun fadePanel() {
+        val view = panel ?: return
+        if (fadingPanel) return
+        fadingPanel = true
+        view.animate().alpha(0f).setDuration(200L).withEndAction {
+            if (panel === view) removePanel()
+        }.start()
+    }
+
+    private fun removePanel() {
+        val view = panel ?: return
+        panel = null
+        fadingPanel = false
+        view.animate().withEndAction(null).cancel()
+        runCatching { manager?.removeViewImmediate(view) }
+        manager = null
+    }
+
     private fun toast(message: String) = Toast.makeText(service, message, Toast.LENGTH_SHORT).show()
+
+    private fun showStatus(message: Int) {
+        if (!fadingPanel) panel?.showStatus(service.getText(message))
+    }
 
     private fun showPanel(): Boolean = runCatching {
         val imeWindow = service.window.window ?: return false
         val token = imeWindow.attributes.token ?: return false
         val ctx = imeWindow.context
-        val density = ctx.resources.displayMetrics.density
-        fun dp(value: Int) = (value * density + 0.5f).toInt()
-        val content = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(10), dp(16), dp(6))
-            background = GradientDrawable().apply {
-                setColor(Color.rgb(245, 249, 255))
-                cornerRadius = dp(12).toFloat()
-                setStroke(dp(1), Color.rgb(44, 119, 210))
-            }
-            elevation = dp(6).toFloat()
-        }
-        status = TextView(ctx).apply {
-            setText(R.string.voice_shortcut_connecting)
-            setTextColor(Color.rgb(20, 70, 130))
-            textSize = 16f
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }.also { content.addView(it) }
-        wave = VoiceShortcutWaveView(ctx).also {
-            content.addView(it, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(36)))
-        }
-        transcript = TextView(ctx).apply {
-            setTextColor(Color.DKGRAY)
-            textSize = 16f
-            minLines = 1
-            maxLines = 2
-            ellipsize = TextUtils.TruncateAt.END
-        }.also { content.addView(it) }
-        content.addView(LinearLayout(ctx).apply {
-            gravity = Gravity.END
-            addView(Button(ctx).apply {
-                setText(android.R.string.cancel)
-                isFocusable = false
-                setOnClickListener { cancel() }
-            })
-        })
         val wm = ctx.getSystemService(WindowManager::class.java)
+        val bounds = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val metrics = wm.currentWindowMetrics
+            val frame = metrics.bounds
+            val insets = metrics.windowInsets.getInsetsIgnoringVisibility(
+                WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()
+            )
+            Rect(frame.left + insets.left, frame.top + insets.top,
+                frame.right - insets.right, frame.bottom - insets.bottom)
+        } else {
+            val metrics = ctx.resources.displayMetrics
+            Rect(0, 0, metrics.widthPixels, metrics.heightPixels)
+        }
+        val width = minOf(ctx.dp(408), (bounds.width() - ctx.dp(24)).coerceAtLeast(1))
+        val height = ctx.dp(58)
+        val caret = service.hardwareVoiceCursor.takeIf {
+            it.top.isFinite() && it.bottom.isFinite() && it.left.isFinite() &&
+                it.right >= bounds.centerX() - width / 2 - ctx.dp(10) &&
+                it.left <= bounds.centerX() + width / 2 + ctx.dp(10)
+        }
+        val content = VoiceShortcutPreviewView(ctx, width).apply {
+            showStatus(ctx.getText(R.string.voice_preview_connecting))
+        }
         val params = WindowManager.LayoutParams(
-            minOf(dp(360), ctx.resources.displayMetrics.widthPixels - dp(32)),
-            WindowManager.LayoutParams.WRAP_CONTENT,
+            width,
+            height,
             WindowManager.LayoutParams.TYPE_INPUT_METHOD_DIALOG,
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
-                WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL or
+                WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
+                WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED or
                 WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON,
             PixelFormat.TRANSLUCENT
         ).apply {
             this.token = token
             gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            y = dp(64)
+            y = voiceShortcutPreviewTop(bounds.height(), height, ctx.dp(10),
+                caret?.top?.minus(bounds.top), caret?.bottom?.minus(bounds.top))
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                setFitInsetsTypes(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout())
+                setFitInsetsIgnoringVisibility(true)
+            }
             setTitle("KBoardHardwareVoice")
         }
         manager = wm

@@ -7,4 +7,9 @@
     <color name="blue_500">#2196F3</color>
     <color name="grey_400">#BDBDBD</color>
     <color name="grey_700">#616161</color>
+    <color name="voice_hint_surface">#FFFFFF</color>
+    <color name="voice_hint_illustration">#F3F6FA</color>
+    <color name="voice_hint_accent">#315FAE</color>
+    <color name="voice_hint_on_accent">#FFFFFF</color>
+    <color name="voice_capture_outline">#B6C1CE</color>
 </resources>

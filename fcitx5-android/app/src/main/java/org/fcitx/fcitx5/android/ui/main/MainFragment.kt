@@ -51,7 +51,7 @@ class MainFragment : PaddingPreferenceFragment() {
                 addDestinationPreference(
                     R.string.keyboard_settings,
                     R.drawable.ic_baseline_keyboard_24,
-                    SettingsRoute.CommercialKeyboard
+                    SettingsRoute.CommercialKeyboard()
                 )
                 addDestinationPreference(
                     R.string.appearance_theme,
@@ -65,7 +65,7 @@ class MainFragment : PaddingPreferenceFragment() {
                 )
                 addDestinationPreference(
                     R.string.about_kboard,
-                    R.drawable.ic_baseline_more_horiz_24,
+                    R.drawable.ic_baseline_info_24,
                     SettingsRoute.About
                 )
             }

@@ -52,7 +52,7 @@ sealed class SettingsRoute : Parcelable {
     data object Index : SettingsRoute()
 
     @Serializable
-    data object CommercialKeyboard : SettingsRoute()
+    data class CommercialKeyboard(val captureVoiceShortcut: Boolean = false) : SettingsRoute()
 
     @Serializable
     data object CommercialTheme : SettingsRoute()
@@ -267,7 +267,7 @@ sealed class SettingsRoute : Parcelable {
                 label = ctx.getString(R.string.license)
             }
             fragment<AboutFragment, About> {
-                label = ctx.getString(R.string.about)
+                label = ctx.getString(R.string.about_kboard)
             }
 
             /* ========== External ========== */

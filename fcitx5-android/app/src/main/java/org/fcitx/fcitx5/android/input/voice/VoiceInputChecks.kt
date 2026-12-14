@@ -21,7 +21,7 @@ internal object VoiceInputChecks {
     fun error(context: Context, message: String): String {
         val lower = message.lowercase()
         return when {
-            lower == "no speech detected" -> context.getString(R.string.voice_input_no_speech)
+            isEmptyVoiceResult(lower) -> context.getString(R.string.voice_input_no_speech)
             lower.contains("cleartext") || lower.contains("network security policy") ->
                 context.getString(R.string.voice_input_error_network_policy)
             lower.contains("eai_nodata") || lower.contains("failed to connect") ||

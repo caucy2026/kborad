@@ -6,12 +6,12 @@ internal data class VoiceShortcut(val key: Int, val modifiers: Int = 0) {
 
     fun isValid(): Boolean {
         if (modifiers and (CTRL or ALT or SHIFT).inv() != 0) return false
-        if (modifiers == 0) return key == LEFT_CTRL || key == RIGHT_CTRL || key in 131..142
+        if (modifiers == 0) return soloModifier(key) != 0 || key == SPACE || key in 131..142
         if (modifiers and (CTRL or ALT) == 0) return false
         if (key !in 29..54 && key !in 7..16 && key !in 131..142) return false
-        // Preserve editing, language and common window-management shortcuts.
+        // Preserve copy, paste, cut, redo, undo and window-management shortcuts.
         if (modifiers and CTRL != 0 && modifiers and ALT == 0 &&
-            key in setOf(29, 31, 50, 52, 53, 54)) return false // A C V X Y Z
+            key in setOf(31, 50, 52, 53, 54)) return false // C V X Y Z
         if (modifiers and ALT != 0 && key == 134) return false // Alt+F4
         return true
     }
@@ -20,9 +20,18 @@ internal data class VoiceShortcut(val key: Int, val modifiers: Int = 0) {
         const val CTRL = 1
         const val ALT = 2
         const val SHIFT = 4
+        const val LEFT_ALT = 57
+        const val RIGHT_ALT = 58
+        const val SPACE = 62
         const val LEFT_CTRL = 113
         const val RIGHT_CTRL = 114
         val DEFAULT = VoiceShortcut(RIGHT_CTRL)
+        fun soloModifier(key: Int): Int = when (key) {
+            LEFT_CTRL, RIGHT_CTRL -> CTRL
+            LEFT_ALT, RIGHT_ALT -> ALT
+            else -> 0
+        }
+
         fun decode(value: String?): VoiceShortcut? {
             val parts = value?.split(':') ?: return null
             if (parts.size != 2) return null
@@ -32,10 +41,11 @@ internal data class VoiceShortcut(val key: Int, val modifiers: Int = 0) {
     }
 }
 
-/** Only the matched non-modifier key is consumed. Ctrl edges still reach normal shortcuts. */
+/** Modifier edges pass through. A standalone Space is deferred until a tap or rollover is known. */
 internal class VoiceShortcutMatcher {
     data class Result(val consumed: Boolean = false, val arm: Boolean = false,
-                      val release: Boolean = false, val cancel: Boolean = false)
+                      val release: Boolean = false, val cancel: Boolean = false,
+                      val replaySpaceFrom: Int? = null)
     private data class Press(val key: Int, val device: Int)
     private var pending: Press? = null
     private var binding: VoiceShortcut? = null
@@ -74,8 +84,10 @@ internal class VoiceShortcutMatcher {
                 modifierBit(key).let { it != 0 && (binding?.modifiers ?: 0) and it != 0 }
             if (pending == press || requiredModifierReleased) {
                 val released = started && !canceled
+                val replay = !started && !canceled && pending?.key == VoiceShortcut.SPACE
                 clearPending()
-                return Result(consumed = eat, release = released, cancel = !released)
+                return Result(consumed = eat && !replay, release = released, cancel = !released,
+                    replaySpaceFrom = if (replay) device else null)
             }
             return Result(consumed = eat)
         }
@@ -84,14 +96,17 @@ internal class VoiceShortcutMatcher {
         val wasEmpty = held.isEmpty()
         held.add(press)
         // Any further key converts the gesture into ordinary typing/a chord, even after start.
-        if (pending != null) {
+        pending?.let { previous ->
+            val replay = !started && previous.key == VoiceShortcut.SPACE
+            if (replay) consumed.remove(previous)
             clearPending()
-            return Result(cancel = true)
+            return Result(cancel = true, replaySpaceFrom = if (replay) previous.device else null)
         }
         if (shortcut == null || shortcut.key != key) return Result()
-        if (key == VoiceShortcut.LEFT_CTRL || key == VoiceShortcut.RIGHT_CTRL) {
+        val soloModifier = VoiceShortcut.soloModifier(key)
+        if (soloModifier != 0) {
             if (shortcut.modifiers != 0 || !wasEmpty ||
-                modifiers and VoiceShortcut.CTRL.inv() != 0) return Result()
+                modifiers and soloModifier.inv() != 0) return Result()
         } else {
             if (modifiers != shortcut.modifiers) return Result()
             // Do not start a shortcut while unrelated keys are already held.
@@ -108,10 +123,8 @@ internal class VoiceShortcutMatcher {
     companion object {
         const val HOLD_MS = 300L
         private fun modifierBit(key: Int): Int = when (key) {
-            113, 114 -> VoiceShortcut.CTRL
-            57, 58 -> VoiceShortcut.ALT
             59, 60 -> VoiceShortcut.SHIFT
-            else -> 0
+            else -> VoiceShortcut.soloModifier(key)
         }
     }
 }

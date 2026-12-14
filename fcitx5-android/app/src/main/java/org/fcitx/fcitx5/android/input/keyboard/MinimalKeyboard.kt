@@ -121,6 +121,8 @@ class MinimalKeyboard private constructor(
 
     fun showVoiceTranscript(text: CharSequence?) {
         voiceTranscript = text
+        controls.statusText.ellipsize = if (text.isNullOrBlank()) TextUtils.TruncateAt.END
+            else TextUtils.TruncateAt.START
         controls.statusText.text = text?.takeIf { it.isNotBlank() } ?: clipboardText
         controls.statusText.visibility = if (text.isNullOrBlank() && displayedEntry == null)
             View.INVISIBLE else View.VISIBLE
@@ -208,8 +210,8 @@ class MinimalKeyboard private constructor(
             }
             val status = TextView(context).apply {
                 gravity = Gravity.CENTER_VERTICAL
+                isSingleLine = true
                 ellipsize = TextUtils.TruncateAt.END
-                maxLines = 1
                 textSize = 14f
                 setTextColor(theme.candidateTextColor)
                 setPadding(context.dp(6), 0, context.dp(6), 0)

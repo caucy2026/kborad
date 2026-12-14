@@ -6,7 +6,7 @@
     <string name="keyboard_settings">Keyboard settings</string>
     <string name="appearance_theme">Appearance and theme</string>
     <string name="privacy">Privacy</string>
-    <string name="about_kboard">About KBoard</string>
+    <string name="about_kboard">About KEMI Voice Keyboard</string>
     <string name="engineering_settings">Engineering settings</string>
     <string name="engineering_password">Engineering password</string>
     <string name="engineering_password_incorrect">Incorrect engineering password</string>
@@ -388,14 +388,45 @@
     <string name="voice_shortcut_left_ctrl">Left Ctrl</string>
     <string name="voice_shortcut_summary">%1$s — hold to speak, release to finish. Esc cancels.</string>
     <string name="voice_shortcut_reset">Restore default shortcut</string>
-    <string name="voice_shortcut_capture_help">Press a shortcut on your physical keyboard. Use Ctrl alone, F1–F12, or Ctrl/Alt with a letter, number or function key. Common editing shortcuts are reserved. Release Ctrl alone to select it. Tap Save on screen.</string>
-    <string name="voice_shortcut_captured">Selected: %1$s\nTap OK to save. Other applications may use the same shortcut.</string>
-    <string name="voice_shortcut_invalid">This key is reserved or unsupported. Use Ctrl alone, F1–F12, or a different Ctrl/Alt combination.</string>
+    <string name="voice_shortcut_waiting">Press a key to begin.</string>
+    <string name="voice_shortcut_pending">Release or add a key.</string>
+    <string name="voice_shortcut_capture_help">Use either Ctrl or Alt key, Space, or F1–F12. For a combination, hold Ctrl or Alt and press a letter, number, or function key.</string>
+    <string name="voice_shortcut_captured">Shortcut available. Tap OK to save.</string>
+    <string name="voice_shortcut_invalid">Shortcut unavailable. Try another.</string>
     <string name="voice_shortcut_no_editor">Select a normal text field with KBoard active first. In a remote overlay, use its microphone button.</string>
     <string name="voice_shortcut_ui_unavailable">Cannot show the recording indicator. Voice input was not started.</string>
     <string name="voice_shortcut_commit_failed">The text field could not receive the voice result. Please try again.</string>
     <string name="voice_shortcut_connecting">Connecting to speech service — keep holding…</string>
     <string name="voice_shortcut_listening">Listening — release the shortcut to finish</string>
+    <string name="voice_preview_connecting">Connecting…</string>
+    <string name="voice_preview_listening">Listening…</string>
+    <string name="voice_preview_finishing">Finishing…</string>
+    <string name="voice_shortcut_left_alt">Left Alt</string>
+    <string name="voice_shortcut_right_alt">Right Alt</string>
+    <string name="voice_hint_configure">Set shortcut</string>
+    <string name="voice_hint_title">Voice input shortcut</string>
+    <string name="voice_hint_message_right_ctrl">Press and hold Right Ctrl on your keyboard to speak. Release to enter the text.</string>
+    <string name="voice_hint_message">Press and hold %1$s on your keyboard to speak. Release to enter the text.</string>
+    <string name="voice_hint_done">Got it</string>
+    <string name="voice_hint_never">Don’t remind me again</string>
+    <!-- Printed legends on the physical keyboard shown in the guide. -->
+    <string-array name="voice_hint_key_row_right">
+        <item>M</item><item>,</item><item>.</item><item>/</item><item>Shift</item>
+    </string-array>
+    <string-array name="voice_hint_key_row_left">
+        <item>Shift</item><item>Z</item><item>X</item><item>C</item><item>V</item>
+    </string-array>
+    <string-array name="voice_hint_typing_rows">
+        <item>1234567890</item>
+        <item>QWERTYUIOP</item>
+        <item>ASDFGHJKL</item>
+        <item>ZXCVBNM</item>
+    </string-array>
+    <string name="voice_hint_key_ctrl">Ctrl</string>
+    <string name="voice_hint_key_shift">Shift</string>
+    <string name="voice_hint_key_alt">Alt</string>
+    <string name="voice_hint_key_space">Space</string>
+    <string name="voice_hint_example">How’s the weather today?</string>
     <string name="panel_symbols">#+=</string>
     <string name="panel_space">Space</string>
     <string name="panel_return_letters">Return to letters</string>

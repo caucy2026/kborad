@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="voice_hint_surface">#22262D</color>
+    <color name="voice_hint_illustration">#2C323B</color>
+    <color name="voice_hint_accent">#AFCDFF</color>
+    <color name="voice_hint_on_accent">#163254</color>
+    <color name="voice_capture_outline">#647181</color>
+</resources>

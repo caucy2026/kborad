@@ -21,6 +21,7 @@ import org.fcitx.fcitx5.android.ui.main.settings.SettingsRoute
 import org.fcitx.fcitx5.android.ui.main.settings.theme.ResponsiveThemeListView
 import org.fcitx.fcitx5.android.ui.main.settings.theme.SimpleThemeListAdapter
 import org.fcitx.fcitx5.android.utils.addPreference
+import org.fcitx.fcitx5.android.utils.lazyRoute
 import org.fcitx.fcitx5.android.utils.navigateWithAnim
 import splitties.dimensions.dp
 
@@ -33,6 +34,9 @@ private fun PreferenceScreen.addManagedPreference(
 }
 
 class CommercialKeyboardSettingsFragment : PaddingPreferenceFragment() {
+    private val route by lazyRoute<SettingsRoute.CommercialKeyboard>()
+    private lateinit var voiceShortcut: VoiceShortcutPreference
+
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         val prefs = AppPrefs.getInstance()
         preferenceScreen = preferenceManager.createPreferenceScreen(requireContext()).apply {
@@ -41,7 +45,15 @@ class CommercialKeyboardSettingsFragment : PaddingPreferenceFragment() {
             addManagedPreference(prefs.keyboard, prefs.keyboard.popupOnKeyPress.key)
             addManagedPreference(prefs.keyboard, prefs.keyboard.spaceSwipeMoveCursor.key)
             addManagedPreference(prefs.clipboard, prefs.clipboard.clipboardSuggestion.key)
-            addVoiceShortcutPreferences()
+            voiceShortcut = addVoiceShortcutPreferences()
+        }
+    }
+
+    override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
+        super.onViewCreated(view, savedInstanceState)
+        if (savedInstanceState == null && route.captureVoiceShortcut) {
+            scrollToPreference(voiceShortcut)
+            voiceShortcut.openRecorder()
         }
     }
 

@@ -149,9 +149,9 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
 
     private val desktopVoiceTranscript by lazy {
         TextView(context).apply {
-            ellipsize = TextUtils.TruncateAt.END
+            isSingleLine = true
+            ellipsize = TextUtils.TruncateAt.START
             gravity = Gravity.CENTER
-            maxLines = 1
             setPadding(dp(20), 0, dp(20), 0)
             setTextColor(Color.WHITE)
             textSize = 18f
@@ -579,7 +579,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             onPartial = { text ->
                 if (disposed) return@IflytekAsrClient
                 if (!useDirectVoiceCommit) service.updateVoiceComposing(text)
-                showVoiceFeedback(text)
+                showVoiceFeedback(text.ifEmpty { context.getString(R.string.voice_input_listening) })
             }
         )
     }

@@ -98,8 +98,8 @@ class VoiceShortcutTest {
         binding = VoiceShortcut(132); down(29, mods = 0); assertFalse(down(132, mods = 0).arm)
     }
     @Test fun rejectsDangerousAndCommonEditingKeys() {
-        for (key in listOf(3, 4, 24, 25, 26, 29, 62, 66, 67, 111, 59)) assertFalse(VoiceShortcut(key).isValid())
-        for (key in listOf(29, 31, 50, 52, 53, 54, 62)) assertFalse(VoiceShortcut(key, 1).isValid())
+        for (key in listOf(3, 4, 24, 25, 26, 29, 66, 67, 111, 59)) assertFalse(VoiceShortcut(key).isValid())
+        for (key in listOf(31, 50, 52, 53, 54, 62)) assertFalse(VoiceShortcut(key, 1).isValid())
         assertFalse(VoiceShortcut(134, 2).isValid()); assertFalse(VoiceShortcut(50, 4).isValid())
         assertFalse(VoiceShortcut(50, 8).isValid())
     }
@@ -107,11 +107,89 @@ class VoiceShortcutTest {
         assertTrue(VoiceShortcut(50, 3).isValid()); assertTrue(VoiceShortcut(29, 7).isValid())
         for (value in listOf(null, "", "oops", "114", "114:0:1", "29:0", "50:-1")) assertNull(VoiceShortcut.decode(value))
     }
+    @Test fun ctrlAIsAnOptInBindingWithEitherCtrlKey() {
+        val ctrlA = VoiceShortcut(29, VoiceShortcut.CTRL)
+        for (ctrl in listOf(VoiceShortcut.LEFT_CTRL, VoiceShortcut.RIGHT_CTRL)) {
+            assertFalse(down(ctrl).consumed)
+            assertFalse(down(29).consumed)
+            assertFalse(up(29).consumed)
+            up(ctrl)
+
+            binding = VoiceShortcut.decode(ctrlA.encode())
+            assertEquals(ctrlA, binding)
+            assertFalse(down(ctrl).arm)
+            assertEquals(VoiceShortcutMatcher.Result(consumed = true, arm = true), down(29, time = 100))
+            assertFalse(matcher.onHoldTimeout(399))
+            assertTrue(matcher.onHoldTimeout(400))
+            assertEquals(VoiceShortcutMatcher.Result(consumed = true, release = true), up(29, time = 500))
+            up(ctrl)
+            binding = VoiceShortcut.DEFAULT
+        }
+    }
+    @Test fun bothAltKeysCanBeBoundIndependentlyAndAltChordsPassThrough() {
+        for ((alt, other) in listOf(57 to 58, 58 to 57)) {
+            binding = VoiceShortcut(alt)
+            assertEquals(binding, VoiceShortcut.decode(binding!!.encode()))
+            assertFalse(down(other, mods = 2).arm)
+            up(other)
+            assertEquals(VoiceShortcutMatcher.Result(arm = true), down(alt, mods = 2))
+            assertTrue(matcher.onHoldTimeout(310))
+            assertEquals(VoiceShortcutMatcher.Result(release = true), up(alt))
+            down(alt, mods = 2)
+            val chord = down(29, mods = 2)
+            assertTrue(chord.cancel)
+            assertFalse(chord.consumed)
+            assertFalse(matcher.onHoldTimeout(310))
+            up(29); up(alt)
+        }
+    }
+
+    @Test fun spaceTapReplaysOriginalDownAndPassesUpExactlyOnce() {
+        binding = VoiceShortcut(62)
+        assertEquals(binding, VoiceShortcut.decode(binding!!.encode()))
+        repeat(3) {
+            assertEquals(VoiceShortcutMatcher.Result(consumed = true, arm = true), down(62, mods = 0))
+            assertFalse(matcher.onHoldTimeout(309))
+            assertEquals(VoiceShortcutMatcher.Result(cancel = true, replaySpaceFrom = 1), up(62))
+            assertNull(up(62).replaySpaceFrom)
+        }
+    }
+
+    @Test fun longSpaceSwallowsRepeatsAndUpAndNeverInsertsASpace() {
+        binding = VoiceShortcut(62)
+        down(62, mods = 0)
+        assertTrue(matcher.onHoldTimeout(310))
+        assertTrue(down(62, mods = 0, repeat = 1).consumed)
+        assertEquals(VoiceShortcutMatcher.Result(consumed = true, release = true), up(62, time = 800))
+    }
+
+    @Test fun typingAcrossASpaceDeliversTheSpaceBeforeTheNextLetter() {
+        binding = VoiceShortcut(62)
+        down(62, mods = 0, device = 7)
+        assertEquals(VoiceShortcutMatcher.Result(cancel = true, replaySpaceFrom = 7), down(29, mods = 0))
+        assertFalse(matcher.onHoldTimeout(310))
+        assertEquals(VoiceShortcutMatcher.Result(), up(62, device = 7))
+    }
+
+    @Test fun canceledSpaceAndSpaceWithModifiersNeverInsertDeferredText() {
+        binding = VoiceShortcut(62)
+        assertFalse(down(62, mods = 1).arm)
+        up(62); down(62, mods = 0)
+        assertEquals(VoiceShortcutMatcher.Result(consumed = true, cancel = true), up(62, canceled = true))
+        down(62, mods = 0); matcher.onHoldTimeout(310)
+        assertNull(down(29, mods = 0).replaySpaceFrom)
+        assertTrue(up(62).consumed)
+    }
+
     @Test fun hundredHoldsStartAndStopExactlyOnceEach() {
-        repeat(100) {
-            assertTrue(down(time = it * 1000L).arm)
-            assertTrue(matcher.onHoldTimeout(it * 1000L + 300))
-            assertTrue(up(time = it * 1000L + 800).release)
+        for (ctrl in listOf(VoiceShortcut.LEFT_CTRL, VoiceShortcut.RIGHT_CTRL)) {
+            binding = VoiceShortcut.decode(VoiceShortcut(ctrl).encode())
+            assertEquals(VoiceShortcut(ctrl), binding)
+            repeat(100) {
+                assertTrue(down(ctrl, time = it * 1000L).arm)
+                assertTrue(matcher.onHoldTimeout(it * 1000L + 300))
+                assertTrue(up(ctrl, time = it * 1000L + 800).release)
+            }
         }
     }
 }

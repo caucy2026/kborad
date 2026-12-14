@@ -7,13 +7,16 @@ import android.os.Looper
 import android.view.InputDevice
 import org.fcitx.fcitx5.android.utils.getSystemProperty
 
-/** Only the H730 laptop HID, never an arbitrary attached USB/Bluetooth keyboard. */
-internal class LaptopKeyboardMonitor(context: Context, private val onChanged: (Boolean) -> Unit) :
-    InputManager.InputDeviceListener {
+internal class LaptopKeyboardMonitor(
+    context: Context,
+    private val onChanged: (Boolean) -> Unit,
+    private val onPhysicalKeyboardsChanged: (Set<Int>) -> Unit
+) : InputManager.InputDeviceListener {
     private val manager = context.getSystemService(InputManager::class.java)
     private val handler = Handler(Looper.getMainLooper())
     private var closed = false
     private var active = false
+    private var physicalKeyboards: Set<Int>? = null
     private val recheck = Runnable { refresh() }
 
     init {
@@ -23,17 +26,30 @@ internal class LaptopKeyboardMonitor(context: Context, private val onChanged: (B
 
     fun refresh() {
         if (closed) return
-        val ready = runCatching {
-            manager.inputDeviceIds.any { id ->
-                manager.getInputDevice(id)?.let {
-                    LaptopKeyboardPolicy.matchesKeyboard(it.name,
-                        it.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC,
-                        it.supportsSource(InputDevice.SOURCE_KEYBOARD))
-                } == true
+        val devices = try {
+            manager.inputDeviceIds.asIterable().mapNotNull(manager::getInputDevice)
+        } catch (_: RuntimeException) {
+            return // Keep the current connection if InputManager is temporarily unavailable.
+        }
+        val laptopMode = getSystemProperty("persist.sys.nl.laptop_mode") == "1"
+        val present = mutableSetOf<Int>()
+        var laptopReady = false
+        for (device in devices) {
+            val alphabetic = device.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
+            val keyboardSource = device.supportsSource(InputDevice.SOURCE_KEYBOARD)
+            if (LaptopKeyboardPolicy.matchesKeyboard(device.name, alphabetic, keyboardSource)) {
+                laptopReady = true
+                if (laptopMode) present.add(device.id)
+            } else if (!device.isVirtual && alphabetic && keyboardSource) {
+                present.add(device.id)
             }
-        }.getOrDefault(false)
-        val next = LaptopKeyboardPolicy.isActive(getSystemProperty("persist.sys.nl.laptop_mode") == "1", ready)
+        }
+        val next = LaptopKeyboardPolicy.isActive(laptopMode, laptopReady)
         if (next != active) { active = next; onChanged(next) }
+        if (physicalKeyboards != present) {
+            physicalKeyboards = present
+            onPhysicalKeyboardsChanged(present)
+        }
     }
 
     private fun devicesChanged() {

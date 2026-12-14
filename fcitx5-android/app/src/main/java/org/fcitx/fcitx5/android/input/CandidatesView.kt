@@ -192,8 +192,11 @@ class CandidatesView(
                 inputPanel.auxDown.isNotEmpty()
     }
 
+    internal fun onVoiceInputChanged() = updateUi()
+
     private fun updateUi() {
-        val badgeVisible = LaptopCandidatePolicy.showBadge(laptopMode, editorActive) && handleEvents
+        val badgeVisible = handleEvents &&
+            LaptopCandidatePolicy.showBadge(laptopMode, editorActive, service.isVoiceInputActive)
         val contentVisible = LaptopCandidatePolicy.showContent(laptopMode, editorActive, handleEvents,
             candidatesAllowed, evaluateVisibility())
         languageBadge.visibility = if (badgeVisible) VISIBLE else GONE

@@ -16,6 +16,7 @@ import android.content.pm.ActivityInfo
 import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Color
+import android.graphics.RectF
 import android.graphics.drawable.Icon
 import android.os.Build
 import android.os.Bundle
@@ -89,6 +90,7 @@ import org.fcitx.fcitx5.android.input.overlay.KBoardOverlaySession
 import org.fcitx.fcitx5.android.input.overlay.KBoardOverlayService
 import org.fcitx.fcitx5.android.input.voice.HardwareVoiceController
 import org.fcitx.fcitx5.android.input.voice.VoiceShortcut
+import org.fcitx.fcitx5.android.input.voice.VoiceShortcutHint
 import org.fcitx.fcitx5.android.input.voice.VoiceShortcutMatcher
 import org.fcitx.fcitx5.android.input.voice.VoiceShortcutSettings
 import org.fcitx.fcitx5.android.utils.InputMethodUtil
@@ -113,6 +115,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onSystemImeAttached() {
         KBoardOverlayService.onSystemImeBound()
+        voiceShortcutHint?.refresh()
     }
 
     private lateinit var fcitx: FcitxConnection
@@ -178,17 +181,22 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private var inputViewGeneration = 0
     private var ownedResourcesReleased = false
     private var laptopMonitor: LaptopKeyboardMonitor? = null
+    private var voiceShortcutHint: VoiceShortcutHint? = null
     private var candidateEditorVisible = false
     private var nativeInputBound = false
     private var voiceEditorActive = false
+    internal val hardwareVoiceCursor = RectF(Float.NaN, Float.NaN, Float.NaN, Float.NaN)
     private val hardwareVoice by lazy { HardwareVoiceController(this) }
     private val voiceShortcutMatcher = VoiceShortcutMatcher()
+    // Keep ownership of repeats and key-up even if the editor changes during a Space hold.
+    private val heldVoiceSpaces = mutableMapOf<Int, KeyEvent>()
     private val voiceShortcutHandler = android.os.Handler(Looper.getMainLooper())
     private val voiceHoldTimeout = Runnable {
         if (VoiceShortcutSettings.enabled(this) &&
             VoiceShortcutSettings.read(this) == lastVoiceShortcut && canStartHardwareVoice() &&
             voiceShortcutMatcher.onHoldTimeout(SystemClock.uptimeMillis())) {
             shiftTapKeyCode = 0
+            voiceShortcutHint?.onShortcutTriggered()
             hardwareVoice.start()
         } else resetVoiceShortcut()
     }
@@ -200,8 +208,15 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     private var lastVoiceShortcut: VoiceShortcut? = VoiceShortcut.DEFAULT
     private var voiceEscapeDevice: Int? = null
     private var voiceOwner: Any? = null
+        set(value) {
+            val wasActive = field != null
+            field = value
+            if (wasActive != isVoiceInputActive) candidatesView?.onVoiceInputChanged()
+        }
     private var voiceOwnerConnection: InputConnection? = null
     private var cancelVoiceOwner: (() -> Unit)? = null
+
+    internal val isVoiceInputActive: Boolean get() = voiceOwner != null
 
     internal fun claimVoiceInput(owner: Any, cancel: () -> Unit) {
         if (voiceOwner !== owner) cancelCurrentVoiceInput()
@@ -237,6 +252,12 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         if (!event.isFromSource(InputDevice.SOURCE_KEYBOARD) ||
             event.flags and KeyEvent.FLAG_SOFT_KEYBOARD != 0) return false
         val down = event.action == KeyEvent.ACTION_DOWN
+        val spaceDown = if (event.keyCode == KeyEvent.KEYCODE_SPACE) heldVoiceSpaces[event.deviceId] else null
+        val ownsSpace = spaceDown != null && spaceDown.downTime == event.downTime
+        if (ownsSpace && down) return true
+        if (spaceDown != null && (ownsSpace || (down && event.repeatCount == 0))) {
+            heldVoiceSpaces.remove(event.deviceId)
+        }
         if (event.keyCode == KeyEvent.KEYCODE_ESCAPE) {
             if (down && voiceEscapeDevice == event.deviceId) return true
             if (!down && voiceEscapeDevice == event.deviceId) {
@@ -252,7 +273,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         }
         if (!canStartHardwareVoice() && !hardwareVoice.active) {
             resetVoiceShortcut()
-            return false
+            return ownsSpace
         }
         val configured = if (VoiceShortcutSettings.enabled(this)) VoiceShortcutSettings.read(this) else null
         if (configured != lastVoiceShortcut) {
@@ -263,7 +284,14 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         val result = voiceShortcutMatcher.onKey(configured, event.keyCode,
             VoiceShortcutSettings.modifiers(event), event.deviceId, down, event.repeatCount,
             event.eventTime, event.isCanceled)
+        result.replaySpaceFrom?.let { device ->
+            val original = if (ownsSpace && device == event.deviceId) spaceDown else heldVoiceSpaces.remove(device)
+            if (original != null && !dispatchPhysicalKeyDown(original.keyCode, original)) {
+                currentInputConnection?.sendKeyEvent(original)
+            }
+        }
         if (result.arm) {
+            if (event.keyCode == KeyEvent.KEYCODE_SPACE) heldVoiceSpaces[event.deviceId] = KeyEvent(event)
             voiceShortcutHandler.removeCallbacks(voiceHoldTimeout)
             voiceShortcutHandler.postAtTime(voiceHoldTimeout, event.eventTime + VoiceShortcutMatcher.HOLD_MS)
         } else if (result.cancel) {
@@ -276,7 +304,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
             // Typing/navigation supersedes dictation; never insert a late result after new input.
             hardwareVoice.cancel()
         }
-        return result.consumed
+        return result.consumed || (ownsSpace && result.replaySpaceFrom == null)
     }
 
     private fun onLaptopModeChanged(active: Boolean) {
@@ -474,7 +502,9 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         decorViewRef = window.window!!.decorView
         contentViewRef = decorView.findViewById(android.R.id.content)
         lastKnownConfig = resources.configuration
-        laptopMonitor = LaptopKeyboardMonitor(this, ::onLaptopModeChanged)
+        val hint = VoiceShortcutHint(this)
+        voiceShortcutHint = hint
+        laptopMonitor = LaptopKeyboardMonitor(this, ::onLaptopModeChanged, hint::keyboardsChanged)
         Log.i(IME_LIFECYCLE_TAG, "created service instance=${System.identityHashCode(this)}")
         KBoardOverlayService.onImeGenerationAvailable(this)
     }
@@ -502,6 +532,8 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         resetVoiceShortcut()
         laptopMonitor?.close()
         laptopMonitor = null
+        voiceShortcutHint?.close()
+        voiceShortcutHint = null
         removeFloatingOutsideObserver()
         retireImeWindow()
         ownedResourcesReleased = true
@@ -829,8 +861,13 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     fun updateVoiceComposing(text: String) {
-        if (text.isBlank() || voiceComposingStart < 0) return
+        if (voiceComposingStart < 0) return
         val ic = currentInputConnection ?: return
+        if (text.isEmpty()) {
+            selection.predict(voiceComposingStart)
+            ic.setComposingText("", 1)
+            return
+        }
         val styledText = SpannableString(text).apply {
             setSpan(
                 BackgroundColorSpan(highlightColor),
@@ -1307,6 +1344,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onWindowShown() {
         super.onWindowShown()
+        voiceShortcutHint?.inputVisibilityChanged(voiceEditorActive)
         removeFloatingOutsideObserver()
         DesktopNavigationHideBridge.onImeWindowShown(
             applicationContext,
@@ -1334,6 +1372,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onWindowHidden() {
+        voiceShortcutHint?.inputVisibilityChanged(false)
         resetVoiceShortcut()
         cancelCurrentVoiceInput()
         Log.i("KBoardNavTrace", "window hidden display=${currentImeDisplayId()}")
@@ -1669,6 +1708,10 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     override fun onKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         laptopMonitor?.refresh()
         if (handleVoiceShortcut(event)) return true
+        return dispatchPhysicalKeyDown(keyCode, event)
+    }
+
+    private fun dispatchPhysicalKeyDown(keyCode: Int, event: KeyEvent): Boolean {
         // PAD firmware represents the physical mouse right button as BACK.
         // Leave both edges to the focused application, including when IME is hidden.
         if (keyCode == KeyEvent.KEYCODE_BACK && isMouseBackEvent(event)) return false
@@ -1805,9 +1848,11 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         cancelCurrentVoiceInput()
         resetVoiceShortcut()
         voiceEscapeDevice = null
+        hardwareVoiceCursor.set(Float.NaN, Float.NaN, Float.NaN, Float.NaN)
         voiceEditorActive = !attribute.isTypeNull()
         super.onStartInput(attribute, restarting)
         laptopMonitor?.refresh()
+        voiceShortcutHint?.inputVisibilityChanged(voiceEditorActive && isInputViewShown)
         floatingOutsideObserver?.restartSession()
         if (!KBoardOverlaySession.isOverlayEditor(attribute)) {
             window.window?.decorView?.display?.displayId?.let(
@@ -1996,12 +2041,17 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
         // avoid calling `decorView.getLocationOnScreen` repeatedly
         if (!decorLocationUpdated && !updateDecorLocation()) return
         if (anchorPosition.any(Float::isNaN)) {
+            hardwareVoiceCursor.set(Float.NaN, Float.NaN, Float.NaN, Float.NaN)
             // anchor candidates view to bottom-left corner in case CursorAnchorInfo is invalid
             candidatesView?.updateCursorAnchor(contentSize)
             return
         }
         // params of `Matrix.mapPoints` must be [x0, y0, x1, y1]
         info.matrix.mapPoints(anchorPosition)
+        hardwareVoiceCursor.set(
+            minOf(anchorPosition[0], anchorPosition[2]), minOf(anchorPosition[1], anchorPosition[3]),
+            maxOf(anchorPosition[0], anchorPosition[2]), maxOf(anchorPosition[1], anchorPosition[3])
+        )
         val (xOffset, yOffset) = decorLocation
         anchorPosition[0] -= xOffset
         anchorPosition[1] -= yOffset
@@ -2231,6 +2281,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
 
     override fun onFinishInput() {
         inputView?.cancelFloatingCursor()
+        voiceShortcutHint?.inputVisibilityChanged(false)
         voiceEditorActive = false
         cancelCurrentVoiceInput()
         resetVoiceShortcut()
@@ -2251,6 +2302,7 @@ class FcitxInputMethodService : LifecycleInputMethodService() {
     }
 
     override fun onUnbindInput() {
+        voiceShortcutHint?.inputVisibilityChanged(false)
         voiceEditorActive = false
         cancelCurrentVoiceInput()
         resetVoiceShortcut()

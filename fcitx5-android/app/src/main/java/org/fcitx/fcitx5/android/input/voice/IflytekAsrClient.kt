@@ -14,6 +14,10 @@ import android.os.Looper
 import android.os.SystemClock
 import android.provider.Settings
 import android.util.Base64
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.intOrNull
 import okhttp3.Call
 import okhttp3.EventListener
 import okhttp3.MediaType.Companion.toMediaType
@@ -23,6 +27,8 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.Response
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
+import okio.ByteString
+import okio.ByteString.Companion.encodeUtf8
 import okio.ByteString.Companion.toByteString
 import org.json.JSONObject
 import timber.log.Timber
@@ -40,7 +46,8 @@ class IflytekAsrClient(
     private val onStateChanged: (State) -> Unit,
     private val onFinal: (String) -> Unit,
     private val onError: (String) -> Unit,
-    private val onPartial: (String) -> Unit = {}
+    private val onPartial: (String) -> Unit = {},
+    private val onAudioLevel: ((Float) -> Unit)? = null
 ) {
 
     enum class State { Idle, Starting, Listening, Finishing }
@@ -63,21 +70,30 @@ class IflytekAsrClient(
 
     @Volatile
     private var generation = 0
+    private class Segment(val number: Int) {
+        val transcript = AsrTranscript()
+        var socket: WebSocket? = null
+        var ready = false
+        var endSent = false
+        var serverFinished = false
+        var clauseEnded = false
+        var done = false
+        var firstVoiceAt = 0L
+        var firstPreview = true
+    }
+
     private var authCall: AsrAuthRequest? = null
     private var startupTimeout: Runnable? = null
     @Volatile private var startedAt = 0L
-    private var webSocket: WebSocket? = null
     private var audioRecord: AudioRecord? = null
-    private var audioThread: Thread? = null
-    // Minimal mode records only while the key is physically held. Authentication may finish
-    // after release; bounded local audio is then sent before the end marker, never recorded late.
     private var bufferStartupAudio = false
-    private var releasedWhileStarting = false
-    private var liveSocket: WebSocket? = null
-    private val startupAudio = ArrayDeque<ByteArray>()
-    private var startupAudioBytes = 0
-    private var confirmedText = ""
-    private var latestText = ""
+    private val segments = mutableListOf<Segment>()
+    private val pause = AsrSpeechPause()
+    private val pendingAudio = ArrayDeque<ByteString>()
+    private var pendingBytes = 0
+    private var replaying = false
+    private var retrySplitAfter = 0L
+    private var holdParams: Params? = null
 
     @Synchronized
     fun start(bufferWhileStarting: Boolean = false) {
@@ -86,68 +102,58 @@ class IflytekAsrClient(
             fail("missing or invalid iflytek_params")
             return
         }
-        generation += 1
-        val session = generation
-        confirmedText = ""
-        latestText = ""
-        startedAt = SystemClock.elapsedRealtime()
-        clearStartupAudio()
+        val session = ++generation
+        holdParams = params
         bufferStartupAudio = bufferWhileStarting
-        releasedWhileStarting = false
-        liveSocket = null
+        startedAt = SystemClock.elapsedRealtime()
         updateState(State.Starting)
+        if (bufferWhileStarting && !startMic(session)) return
+        openSegment(params, session)
+    }
+
+    private fun openSegment(params: Params, session: Int) {
+        val segment = Segment(segments.size + 1)
+        segments.add(segment)
+        pause.reset()
+        trace(session, "segment_open n=${segment.number}")
+        clearStartupTimeout()
         startupTimeout = Runnable {
             synchronized(this) {
-                if (isCurrent(session) && state == State.Starting) {
-                    fail("speech startup timeout")
+                if (isCurrent(session) && !segment.ready && !segment.done) {
+                    segmentFailed(segment, session, "speech startup timeout")
                 }
             }
         }.also { mainHandler.postDelayed(it, STARTUP_TIMEOUT_MS) }
-        if (bufferWhileStarting && !startBufferedAudio(session)) return
-        authenticate(params, session)
+        authenticate(params, session, segment)
     }
 
     @Synchronized
     fun stop() {
-        when (state) {
-            State.Idle -> return
-            State.Listening -> {
-                updateState(State.Finishing)
-                stopAudio()
-                webSocket?.send(END_FLAG)
-                val session = generation
-                mainHandler.postDelayed({
-                    synchronized(this) {
-                        if (generation == session && state == State.Finishing) {
-                            finish(combineText(confirmedText, latestText))
-                        }
-                    }
-                }, FINAL_TIMEOUT_MS)
-            }
-            State.Starting -> {
-                if (bufferStartupAudio) {
-                    releasedWhileStarting = true
-                    stopAudio()
-                    Timber.i("iFlytek ASR held audio buffered bytes=$startupAudioBytes")
-                } else cancel()
-            }
-            State.Finishing -> cancel()
+        if (state == State.Idle || state == State.Finishing) return
+        if (state == State.Starting && !bufferStartupAudio) {
+            cancel()
+            return
         }
+        updateState(State.Finishing)
+        stopAudio()
+        val session = generation
+        val segment = segments.lastOrNull() ?: return
+        if (segments.all { it.done }) {
+            finish(combinedText())
+            return
+        }
+        if (segment.ready && !replaying) sendEnd(segment, session)
+        mainHandler.postDelayed({
+            synchronized(this) {
+                if (isCurrent(session) && state == State.Finishing) finish(combinedText())
+            }
+        }, FINAL_TIMEOUT_MS + if (segment.ready) 0L else STARTUP_TIMEOUT_MS)
     }
 
     @Synchronized
     fun cancel() {
-        generation += 1
-        clearStartupTimeout()
-        authCall?.cancel()
-        authCall = null
-        stopAudio()
-        webSocket?.cancel()
-        webSocket = null
-        liveSocket = null
-        clearStartupAudio()
-        confirmedText = ""
-        latestText = ""
+        generation++
+        clearSession()
         updateState(State.Idle)
     }
 
@@ -168,7 +174,7 @@ class IflytekAsrClient(
         )
     }
 
-    private fun authenticate(params: Params, session: Int) {
+    private fun authenticate(params: Params, session: Int, segment: Segment) {
         authCall = AsrAuthRequest(AUTH_CLIENT, request = {
             val body = JSONObject()
                 .put("xiriSn", params.wifiMac)
@@ -185,24 +191,24 @@ class IflytekAsrClient(
                 .tag(NetworkTrace::class.java, NetworkTrace { trace(session, it) }).build()
         }, complete = { result ->
             synchronized(this) {
-                if (isCurrent(session) && state == State.Starting) {
+                if (isCurrent(session) && segment === segments.lastOrNull() && !segment.done) {
                     authCall = null
                     result.fold(onSuccess = { response ->
                         val json = runCatching { JSONObject(response.body) }.getOrNull()
                         when {
-                            response.code !in 200..299 -> fail("authentication HTTP ${response.code}")
-                            json == null -> fail("invalid authentication response")
+                            response.code !in 200..299 -> segmentFailed(segment, session, "authentication HTTP ${response.code}")
+                            json == null -> segmentFailed(segment, session, "invalid authentication response")
                             json.optString("code") != "00000" ||
                                 json.optJSONObject("data")?.optInt("status", -1) != 0 ->
-                                fail("authentication rejected")
+                                segmentFailed(segment, session, "authentication rejected")
                             else -> {
                                 trace(session, "authentication_succeeded")
-                                connectWebSocket(params, session)
+                                connectWebSocket(params, session, segment)
                             }
                         }
                     }, onFailure = {
                         // Do not log exception messages/URLs: they can contain credentials.
-                        fail(when (it) {
+                        segmentFailed(segment, session, when (it) {
                             is java.net.UnknownServiceException -> "network security policy"
                             is SecurityException -> "INTERNET permission denied"
                             else -> "authentication network timeout or connection failure"
@@ -214,11 +220,12 @@ class IflytekAsrClient(
     }
 
     @Synchronized
-    private fun connectWebSocket(params: Params, session: Int) {
-        if (!isCurrent(session) || state != State.Starting) return
+    private fun connectWebSocket(params: Params, session: Int, segment: Segment) {
+        if (!isCurrent(session) || segment.done) return
         val curTime = (System.currentTimeMillis() / 1000).toString()
         val param = JSONObject()
-            .put("result_level", "plain")
+            .put("result_level", "complete")
+            .put("interact_mode", "continuous")
             .put("auth_id", params.authId)
             .put("data_type", "audio")
             .put("aue", "raw")
@@ -236,42 +243,45 @@ class IflytekAsrClient(
             .header("Origin", WS_ORIGIN)
             .build()
         trace(session, "websocket_connecting")
-        webSocket = WS_CLIENT.newWebSocket(request, object : WebSocketListener() {
+        segment.socket = WS_CLIENT.newWebSocket(request, object : WebSocketListener() {
             override fun onOpen(webSocket: WebSocket, response: Response) {
                 trace(session, "websocket_open")
             }
 
             override fun onMessage(webSocket: WebSocket, text: String) {
                 synchronized(this@IflytekAsrClient) {
-                    if (!isCurrent(session)) return
-                    val json = runCatching { JSONObject(text) }.getOrElse {
-                        fail("invalid recognition response")
+                    if (!isCurrent(session) || segment.done) return
+                    val json = runCatching { Json.parseToJsonElement(text) as JsonObject }.getOrElse {
+                        segmentFailed(segment, session, "invalid recognition response")
                         return
                     }
-                    if (json.optInt("code", 0) != 0) {
-                        fail(json.optString("desc").ifBlank { "recognition error ${json.optInt("code")}" })
+                    val code = (json["code"] as? JsonPrimitive)?.intOrNull ?: 0
+                    if (code != 0) {
+                        val reason = (json["desc"] as? JsonPrimitive)?.content ?: "recognition error $code"
+                        segmentFailed(segment, session, reason)
                         return
                     }
-                    when (json.optString("action")) {
-                        "started" -> {
-                            trace(session, "websocket_started")
-                            clearStartupTimeout()
-                            if (bufferStartupAudio) startBufferedSocket(webSocket, session)
-                            else startAudio(webSocket, session)
-                        }
+                    when ((json["action"] as? JsonPrimitive)?.content) {
+                        "started" -> segmentReady(segment, session)
                         "result" -> {
-                            val data = json.optJSONObject("data") ?: return
-                            data.optString("text").takeIf(String::isNotBlank)?.let { latestText = it }
-                            val segmentFinished = data.optBoolean("is_finish")
-                            val streamFinished = data.optBoolean("is_last")
-                            if (state == State.Listening && (segmentFinished || streamFinished)) {
-                                confirmedText = combineText(confirmedText, latestText)
-                                latestText = ""
-                                publishPartial(confirmedText)
-                            } else if (state == State.Finishing && (segmentFinished || streamFinished)) {
-                                finish(combineText(confirmedText, latestText))
-                            } else {
-                                publishPartial(combineText(confirmedText, latestText))
+                            val data = json["data"] as? JsonObject ?: return
+                            val sub = (data["sub"] as? JsonPrimitive)?.content
+                            if (sub == null || sub == "iat") {
+                                segment.clauseEnded = data.flag("is_last") || data.flag("is_finish") ||
+                                    (data["text"] as? JsonObject)?.flag("ls") == true
+                            }
+                            if (segment.transcript.accept(data) != null) {
+                                val receivedAt = SystemClock.elapsedRealtime()
+                                val first = segment.firstPreview
+                                segment.firstPreview = false
+                                if (first && segment.firstVoiceAt != 0L) {
+                                    trace(session, "first_partial n=${segment.number} voiceToResultMs=${receivedAt - segment.firstVoiceAt}")
+                                }
+                                publishPartial(combinedText(), if (first) receivedAt else null, segment.number)
+                            }
+                            if (data.flag("is_finish")) {
+                                segment.serverFinished = true
+                                if (segment.endSent) completeSegment(segment)
                             }
                         }
                     }
@@ -280,9 +290,8 @@ class IflytekAsrClient(
 
             override fun onFailure(webSocket: WebSocket, t: Throwable, response: Response?) {
                 synchronized(this@IflytekAsrClient) {
-                    if (isCurrent(session)) {
-                        trace(session, "websocket_failure=${t.javaClass.simpleName}")
-                        fail(when (t) {
+                    if (isCurrent(session) && !segment.done) {
+                        segmentFailed(segment, session, when (t) {
                             is java.net.UnknownServiceException -> "network security policy"
                             is SecurityException -> "INTERNET permission denied"
                             else -> "failed to connect WebSocket"
@@ -293,197 +302,184 @@ class IflytekAsrClient(
 
             override fun onClosing(webSocket: WebSocket, code: Int, reason: String) {
                 synchronized(this@IflytekAsrClient) {
-                    if (!isCurrent(session)) return
+                    if (!isCurrent(session) || segment.done) return
                     webSocket.close(code, null)
-                    if (state == State.Finishing) finish(combineText(confirmedText, latestText))
-                    else fail("WebSocket closed before recognition completed")
-                }
-            }
-
-            override fun onClosed(webSocket: WebSocket, code: Int, reason: String) {
-                synchronized(this@IflytekAsrClient) {
-                    if (!isCurrent(session)) return
-                    if (state == State.Finishing) finish(combineText(confirmedText, latestText))
-                    else fail("WebSocket closed before recognition completed")
+                    if (segment.endSent || segment !== segments.lastOrNull() ||
+                        (code == 1000 && segment.serverFinished)) completeSegment(segment)
+                    else segmentFailed(segment, session, "WebSocket closed before recognition completed")
                 }
             }
         })
     }
 
-    private fun clearStartupAudio() {
-        startupAudio.clear()
-        startupAudioBytes = 0
-        releasedWhileStarting = false
-        bufferStartupAudio = false
-    }
-
-    @SuppressLint("MissingPermission")
-    private fun startBufferedAudio(session: Int): Boolean {
-        val minBuffer = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT
-        )
-        val recorder = try {
-            AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT,
-                max(AUDIO_CHUNK_BYTES, minBuffer))
-        } catch (error: RuntimeException) {
-            fail(error.message ?: "microphone unavailable")
-            return false
-        }
-        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-            recorder.release()
-            fail("microphone initialization failed")
-            return false
-        }
-        audioRecord = recorder
-        try {
-            recorder.startRecording()
-        } catch (error: RuntimeException) {
-            fail(error.message ?: "microphone unavailable")
-            return false
-        }
-        audioThread = Thread({
-            val chunk = ByteArray(AUDIO_CHUNK_BYTES)
-            while (audioRecord === recorder && isCurrent(session) &&
-                (state == State.Starting || state == State.Listening)) {
-                val count = try { recorder.read(chunk, 0, chunk.size) }
-                    catch (_: RuntimeException) { break }
-                if (count <= 0) continue
-                synchronized(this@IflytekAsrClient) {
-                    if (!isCurrent(session) || audioRecord !== recorder) return@synchronized
-                    if (state == State.Starting) {
-                        val bytes = chunk.copyOf(count)
-                        startupAudio.addLast(bytes)
-                        startupAudioBytes += count
-                        while (startupAudioBytes > MAX_STARTUP_AUDIO_BYTES && startupAudio.isNotEmpty()) {
-                            startupAudioBytes -= startupAudio.removeFirst().size
-                        }
-                    } else if (state == State.Listening) {
-                        liveSocket?.send(chunk.toByteString(0, count))
-                    }
-                }
-            }
-        }, "iflytek-asr-audio").apply { start() }
-        return true
-    }
-
-    @Synchronized
-    private fun startBufferedSocket(socket: WebSocket, session: Int) {
-        if (!isCurrent(session) || state != State.Starting) return
-        sendNextBufferedChunk(socket, session)
-    }
-
-    @Synchronized
-    private fun sendNextBufferedChunk(socket: WebSocket, session: Int) {
-        if (!isCurrent(session) || state != State.Starting) return
-        if (startupAudio.isNotEmpty()) {
-            val bytes = startupAudio.removeFirst()
-            startupAudioBytes -= bytes.size
-            if (!socket.send(bytes.toByteString())) {
-                fail("recognition audio send failed")
-                return
-            }
-            // Replay at the same ~50 ms cadence as live AudioRecord chunks;
-            // sending a stored utterance in one burst can confuse streaming VAD.
-            mainHandler.postDelayed({ sendNextBufferedChunk(socket, session) },
-                AUDIO_CHUNK_INTERVAL_MS)
-            return
-        }
-        if (releasedWhileStarting) {
-            Timber.i("iFlytek ASR buffered audio sent after release")
-            updateState(State.Finishing)
-            if (!socket.send(END_FLAG)) {
-                fail("recognition end send failed")
-                return
-            }
-            mainHandler.postDelayed({
-                if (generation == session && state == State.Finishing) {
-                    finish(combineText(confirmedText, latestText))
-                }
-            }, FINAL_TIMEOUT_MS)
-        } else {
-            liveSocket = socket
+    private fun segmentReady(segment: Segment, session: Int) {
+        if (segment.ready || segment !== segments.lastOrNull()) return
+        segment.ready = true
+        clearStartupTimeout()
+        trace(session, "websocket_started n=${segment.number}")
+        // The old stream stays available until its replacement has really started.
+        segments.getOrNull(segments.lastIndex - 1)?.let { sendEnd(it, session) }
+        if (state == State.Starting) {
+            if (audioRecord == null && !startMic(session)) return
             updateState(State.Listening)
         }
+        drainAudio(segment, session)
+    }
+
+    private fun sendEnd(segment: Segment, session: Int) {
+        if (segment.endSent || segment.done) return
+        segment.endSent = true
+        if (segment.socket?.send(END_FLAG) != true) {
+            segmentFailed(segment, session, "recognition end send failed")
+            return
+        }
+        mainHandler.postDelayed({
+            synchronized(this) {
+                if (isCurrent(session) && !segment.done) completeSegment(segment)
+            }
+        }, FINAL_TIMEOUT_MS)
+    }
+
+    private fun completeSegment(segment: Segment) {
+        segment.done = true
+        segment.socket?.close(1000, null)
+        segment.socket = null
+        if (state == State.Finishing && segments.all { it.done }) finish(combinedText())
+    }
+
+    private fun segmentFailed(segment: Segment, session: Int, message: String) {
+        if (segment !== segments.lastOrNull()) {
+            completeSegment(segment)
+            return
+        }
+        val previous = segments.getOrNull(segments.lastIndex - 1)
+        if (!segment.ready && previous?.ready == true && !previous.endSent && !previous.done) {
+            // A speculative handshake failed. All audio since the cut is still in pendingAudio.
+            clearStartupTimeout()
+            authCall?.cancel()
+            authCall = null
+            segment.done = true
+            segment.socket?.cancel()
+            segments.removeAt(segments.lastIndex)
+            pause.reset()
+            retrySplitAfter = SystemClock.elapsedRealtime() + STARTUP_TIMEOUT_MS
+            trace(session, "segment_fallback n=${segment.number}")
+            drainAudio(previous, session)
+        } else if (isEmptyVoiceResult(message) && (segment.endSent ||
+            (segment.ready && segment.number > 1 && segment.transcript.text.isEmpty()))) {
+            // A warm stream may time out in silence. Keep earlier words and the live recorder.
+            completeSegment(segment)
+        } else {
+            fail(message)
+        }
+    }
+
+    private fun combinedText() = segments.joinToString("") { it.transcript.text }
+
+    private fun bufferAudio(frame: ByteString) {
+        pendingAudio.addLast(frame)
+        pendingBytes += frame.size
+        if (pendingBytes > MAX_STARTUP_AUDIO_BYTES) fail("recognition audio buffer full")
+    }
+
+    private fun drainAudio(segment: Segment, session: Int) {
+        if (!isCurrent(session) || segment !== segments.lastOrNull() || segment.done) return
+        val frame = pendingAudio.pollFirst()
+        if (frame == null) {
+            replaying = false
+            if (state == State.Finishing) sendEnd(segment, session)
+            return
+        }
+        replaying = true
+        pendingBytes -= frame.size
+        if (segment.socket?.send(frame) != true) {
+            segmentFailed(segment, session, "recognition audio send failed")
+            return
+        }
+        // Catch up at twice real time, preserving frame order and a bounded send cadence.
+        mainHandler.postDelayed({ synchronized(this) { drainAudio(segment, session) } },
+            (frame.size * 1000L / (SAMPLE_RATE * 4)).coerceAtLeast(1L))
     }
 
     @SuppressLint("MissingPermission")
-    @Synchronized
-    private fun startAudio(socket: WebSocket, session: Int) {
-        if (!isCurrent(session) || state != State.Starting) return
-        val minBuffer = AudioRecord.getMinBufferSize(
-            SAMPLE_RATE,
-            AudioFormat.CHANNEL_IN_MONO,
-            AudioFormat.ENCODING_PCM_16BIT
-        )
-        val bufferSize = max(AUDIO_CHUNK_BYTES, minBuffer)
+    private fun startMic(session: Int): Boolean {
+        val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
+            AudioFormat.ENCODING_PCM_16BIT)
         val recorder = try {
-            AudioRecord(
-                MediaRecorder.AudioSource.MIC,
-                SAMPLE_RATE,
-                AudioFormat.CHANNEL_IN_MONO,
-                AudioFormat.ENCODING_PCM_16BIT,
-                bufferSize
-            )
-        } catch (error: RuntimeException) {
+            AudioRecord(MediaRecorder.AudioSource.MIC, SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO,
+                AudioFormat.ENCODING_PCM_16BIT, max(AUDIO_CHUNK_BYTES, minBuffer))
+        } catch (_: RuntimeException) {
             fail("microphone unavailable")
-            return
-        }
-        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
-            recorder.release()
-            fail("microphone initialization failed")
-            return
+            return false
         }
         audioRecord = recorder
+        if (recorder.state != AudioRecord.STATE_INITIALIZED) {
+            fail("microphone initialization failed")
+            return false
+        }
         try {
             recorder.startRecording()
             check(recorder.recordingState == AudioRecord.RECORDSTATE_RECORDING)
-        } catch (error: RuntimeException) {
+        } catch (_: RuntimeException) {
             fail("microphone start failed")
-            return
+            return false
         }
-        clearStartupTimeout()
         trace(session, "microphone_started")
-        updateState(State.Listening)
-        audioThread = Thread({
-            val buffer = ByteArray(AUDIO_CHUNK_BYTES)
-            while (isCurrent(session) && state == State.Listening) {
-                val count = runCatching { recorder.read(buffer, 0, buffer.size) }.getOrDefault(-1)
-                if (count < 0 || (count > 0 && !socket.send(buffer.toByteString(0, count)))) {
-                    synchronized(this) {
-                        if (isCurrent(session) && state == State.Listening) fail("audio stream failed")
+        Thread({
+            val pcm = ByteArray(AUDIO_CHUNK_BYTES)
+            while (true) {
+                val count = runCatching { recorder.read(pcm, 0, pcm.size) }.getOrDefault(-1)
+                synchronized(this) {
+                    if (!isCurrent(session) || audioRecord !== recorder) return@Thread
+                    if (count < 0) {
+                        fail("audio stream failed")
+                        return@Thread
                     }
-                    break
+                    if (count > 0) audioFrame(pcm, count, session)
                 }
             }
-        }, "iflytek-asr-audio").apply { start() }
+        }, "iflytek-asr-audio").start()
+        return true
+    }
+
+    private fun audioFrame(pcm: ByteArray, count: Int, session: Int) {
+        val segment = segments.lastOrNull() ?: return
+        val level = voiceAudioLevel(pcm, count)
+        val now = SystemClock.elapsedRealtime()
+        val frame = pcm.toByteString(0, count)
+        publishAudioLevel(session, level)
+        if (segment.done) {
+            // A normal server end during a hold can leave the mic waiting for another phrase.
+            // Retain the lead-in so the local onset estimate cannot clip a quiet first syllable.
+            bufferAudio(frame)
+            if (level >= 0.16f) holdParams?.let { openSegment(it, session) }
+            else while (pendingBytes > SAMPLE_RATE * 2 / 4) pendingBytes -= pendingAudio.removeFirst().size
+            return
+        }
+        if (level >= 0.30f && segment.firstVoiceAt == 0L) segment.firstVoiceAt = now
+        if (!segment.ready || replaying) {
+            bufferAudio(frame)
+            return
+        }
+        if (segment.socket?.send(frame) != true) {
+            segmentFailed(segment, session, "recognition audio send failed")
+            return
+        }
+        if (state == State.Listening && now >= retrySplitAfter &&
+            pause.afterFrame(level, count, segment.transcript.text.isNotBlank(), segment.clauseEnded)) {
+            holdParams?.let { openSegment(it, session) }
+        }
     }
 
     @Synchronized
     private fun finish(text: String) {
-        if (state == State.Idle) return
-        generation += 1
+        generation++
         val callbackGeneration = generation
-        clearStartupTimeout()
-        stopAudio()
-        webSocket?.close(1000, null)
-        webSocket = null
-        liveSocket = null
-        clearStartupAudio()
-        authCall = null
-        confirmedText = ""
-        latestText = ""
+        clearSession()
         updateState(State.Idle)
-        if (text.isNotBlank()) {
-            Timber.i("iFlytek ASR final text length=${text.length}")
-            mainHandler.post {
-                if (generation == callbackGeneration) onFinal(text)
-            }
-        } else {
-            // Idle alone deliberately leaves the final preview visible. An empty result must
-            // also terminate that UI; otherwise the user sees an endless calibration state.
-            mainHandler.post {
-                if (generation == callbackGeneration) onError("no speech detected")
+        mainHandler.post {
+            if (generation == callbackGeneration) {
+                if (text.isNotBlank()) onFinal(text) else onError("no speech detected")
             }
         }
     }
@@ -491,22 +487,26 @@ class IflytekAsrClient(
     @Synchronized
     private fun fail(message: String) {
         Timber.w("iFlytek ASR: $message")
-        generation += 1
+        generation++
         val callbackGeneration = generation
+        clearSession()
+        updateState(State.Idle)
+        mainHandler.post { if (generation == callbackGeneration) onError(message) }
+    }
+
+    private fun clearSession() {
         clearStartupTimeout()
         authCall?.cancel()
         authCall = null
         stopAudio()
-        webSocket?.cancel()
-        webSocket = null
-        liveSocket = null
-        clearStartupAudio()
-        confirmedText = ""
-        latestText = ""
-        updateState(State.Idle)
-        mainHandler.post {
-            if (generation == callbackGeneration) onError(message)
-        }
+        segments.forEach { it.socket?.cancel() }
+        segments.clear()
+        pendingAudio.clear()
+        pendingBytes = 0
+        replaying = false
+        retrySplitAfter = 0L
+        pause.reset()
+        holdParams = null
     }
 
     private fun stopAudio() {
@@ -514,7 +514,6 @@ class IflytekAsrClient(
         audioRecord = null
         runCatching { recorder?.stop() }
         runCatching { recorder?.release() }
-        audioThread = null
     }
 
     @Synchronized
@@ -543,21 +542,27 @@ class IflytekAsrClient(
         }
     }
 
-    private fun publishPartial(text: String) {
-        if (text.isNotBlank()) {
-            val callbackGeneration = generation
-            mainHandler.post {
-                if (isCurrent(callbackGeneration)) onPartial(text)
+    private fun publishPartial(text: String, receivedAt: Long?, segment: Int) {
+        val callbackGeneration = generation
+        mainHandler.post {
+            if (isCurrent(callbackGeneration)) {
+                onPartial(text)
+                if (receivedAt != null) trace(callbackGeneration,
+                    "partial_delivered n=$segment mainQueueMs=${SystemClock.elapsedRealtime() - receivedAt}")
             }
         }
     }
 
-    private fun combineText(confirmed: String, current: String): String = when {
-        current.isBlank() -> confirmed
-        confirmed.isBlank() -> current
-        current.startsWith(confirmed) -> current
-        confirmed.endsWith(current) -> confirmed
-        else -> confirmed + current
+    private fun publishAudioLevel(session: Int, level: Float) {
+        val callback = onAudioLevel ?: return
+        val sampledAt = SystemClock.uptimeMillis()
+        mainHandler.post {
+            if (isCurrent(session) && state == State.Listening &&
+                SystemClock.uptimeMillis() - sampledAt < 150L
+            ) {
+                callback(level)
+            }
+        }
     }
 
     private fun sha256(input: String) = MessageDigest.getInstance("SHA-256")
@@ -572,11 +577,10 @@ class IflytekAsrClient(
         const val SAMPLE_RATE = 16000
         // v1 latency tune: 1600B @16k/16bit/mono ~= 50ms per packet.
         const val AUDIO_CHUNK_BYTES = 1600
-        const val AUDIO_CHUNK_INTERVAL_MS = 50L
         const val MAX_STARTUP_AUDIO_BYTES = SAMPLE_RATE * 2 * 10
         const val FINAL_TIMEOUT_MS = 5000L
         const val STARTUP_TIMEOUT_MS = 8000L
-        const val END_FLAG = "--end--"
+        val END_FLAG = "--end--".encodeUtf8()
         val JSON_MEDIA_TYPE = "application/json; charset=utf-8".toMediaType()
         // Reusable but independent transports, as in the desktop assistant. A short,
         // whole-call deadline covers response-body stalls as well as connection stalls.

@@ -324,6 +324,54 @@
     <string name="emoji_skin_tone_type_6">🏿 深膚色 (Type-6)</string>
     <string name="hide_unsupported_emojis">隱藏不支援的表情</string>
     <string name="preferred_voice_input">首選語音輸入</string>
+    <string name="voice_preview_connecting">連線中…</string>
+    <string name="voice_preview_listening">正在聆聽…</string>
+    <string name="voice_preview_finishing">正在辨識…</string>
+    <string name="about_kboard">關於KEMI語音輸入法</string>
+    <string name="voice_shortcut_left_alt">左 Alt</string>
+    <string name="voice_shortcut_right_alt">右 Alt</string>
+    <string name="voice_hint_configure">設定快速鍵</string>
+    <string name="voice_shortcut_waiting">請按鍵開始輸入</string>
+    <string name="voice_shortcut_pending">放開按鍵，或繼續按下組合鍵</string>
+    <string name="voice_shortcut_capture_help">支援左、右 Ctrl 或 Alt、空白鍵和 F1–F12。設定組合鍵時，按住 Ctrl 或 Alt，再按字母、數字或功能鍵。</string>
+    <string name="voice_shortcut_invalid">此快速鍵無法使用，請重新輸入</string>
+    <string name="keyboard_settings">鍵盤設定</string>
+    <string name="voice_shortcut_title">實體鍵盤語音快速鍵</string>
+    <string name="voice_shortcut_enabled">啟用語音快速鍵</string>
+    <string name="voice_shortcut_key">設定語音快速鍵</string>
+    <string name="voice_shortcut_reset">還原預設快速鍵</string>
+    <string name="voice_shortcut_summary">%1$s — 按住說話，放開結束；Esc 取消</string>
+    <string name="voice_shortcut_captured">快速鍵可用，點選確定儲存</string>
+    <string name="voice_shortcut_no_editor">請先使用 KBoard 選取一般文字欄位。遠端浮動鍵盤請使用其麥克風按鈕。</string>
+    <string name="voice_shortcut_ui_unavailable">暫時無法顯示錄音狀態，語音輸入未啟動。</string>
+    <string name="voice_shortcut_commit_failed">文字欄位未能接收語音辨識結果，請再試一次。</string>
+    <string name="voice_shortcut_connecting">正在連線至語音服務，請繼續按住…</string>
+    <string name="voice_shortcut_listening">正在聆聽，放開快速鍵即可結束</string>
+    <string name="voice_hint_title">語音輸入快速鍵</string>
+    <string name="voice_hint_message_right_ctrl">請長按鍵盤右邊Ctrl鍵開始說話，鬆開即可輸入文字。</string>
+    <string name="voice_hint_message">請長按鍵盤上的%1$s開始說話，鬆開即可輸入文字。</string>
+    <string name="voice_hint_done">知道了</string>
+    <string name="voice_hint_never">不再提醒</string>
+    <string name="voice_shortcut_right_ctrl">右 Ctrl</string>
+    <string name="voice_shortcut_left_ctrl">左 Ctrl</string>
+    <!-- Printed legends on the physical keyboard shown in the guide. -->
+    <string-array name="voice_hint_key_row_right">
+        <item>M</item><item>,</item><item>.</item><item>/</item><item>Shift</item>
+    </string-array>
+    <string-array name="voice_hint_key_row_left">
+        <item>Shift</item><item>Z</item><item>X</item><item>C</item><item>V</item>
+    </string-array>
+    <string-array name="voice_hint_typing_rows">
+        <item>1234567890</item>
+        <item>QWERTYUIOP</item>
+        <item>ASDFGHJKL</item>
+        <item>ZXCVBNM</item>
+    </string-array>
+    <string name="voice_hint_key_ctrl">Ctrl</string>
+    <string name="voice_hint_key_shift">Shift</string>
+    <string name="voice_hint_key_alt">Alt</string>
+    <string name="voice_hint_key_space">Space</string>
+    <string name="voice_hint_example">今天天氣怎麼樣？</string>
     <string name="panel_symbols">符號</string>
     <string name="panel_space">空格</string>
     <string name="panel_return_letters">返回字母鍵盤</string>

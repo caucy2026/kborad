@@ -6,7 +6,7 @@
     <string name="keyboard_settings">键盘设置</string>
     <string name="appearance_theme">外观主题</string>
     <string name="privacy">隐私</string>
-    <string name="about_kboard">关于 KBoard</string>
+    <string name="about_kboard">关于KEMI语音输入法</string>
     <string name="engineering_settings">工程设置</string>
     <string name="engineering_password">工程密码</string>
     <string name="engineering_password_incorrect">工程密码错误</string>
@@ -388,14 +388,45 @@
     <string name="voice_shortcut_left_ctrl">左 Ctrl</string>
     <string name="voice_shortcut_summary">%1$s — 按住说话，松开结束；Esc 取消</string>
     <string name="voice_shortcut_reset">恢复默认快捷键</string>
-    <string name="voice_shortcut_capture_help">请在外接键盘上按下快捷键。支持单独 Ctrl、F1–F12，或 Ctrl/Alt 配合字母、数字、功能键；常用编辑组合保留原功能。单独 Ctrl 松开后选中，请点击屏幕按钮保存。</string>
-    <string name="voice_shortcut_captured">已识别：%1$s\n点击确定保存。其他应用可能使用相同的快捷键。</string>
-    <string name="voice_shortcut_invalid">该按键被保留或暂不支持。请选择单独 Ctrl、F1–F12 或其他 Ctrl/Alt 组合。</string>
+    <string name="voice_shortcut_waiting">请按键开始录入</string>
+    <string name="voice_shortcut_pending">松开按键，或继续按下组合键</string>
+    <string name="voice_shortcut_capture_help">支持左、右 Ctrl 或 Alt、空格键和 F1–F12。录入组合键时，按住 Ctrl 或 Alt，再按字母、数字或功能键。</string>
+    <string name="voice_shortcut_captured">快捷键可用，点击确定保存</string>
+    <string name="voice_shortcut_invalid">该快捷键不可用，请重新输入</string>
     <string name="voice_shortcut_no_editor">请先使用 KBoard 点击普通输入框；远程覆盖键盘请使用其麦克风按钮。</string>
     <string name="voice_shortcut_ui_unavailable">暂时无法显示录音状态，语音未启动。</string>
     <string name="voice_shortcut_commit_failed">输入框未能接收语音结果，请重试。</string>
     <string name="voice_shortcut_connecting">正在连接语音服务，请继续按住…</string>
     <string name="voice_shortcut_listening">正在聆听，松开快捷键结束</string>
+    <string name="voice_preview_connecting">连接中…</string>
+    <string name="voice_preview_listening">正在聆听…</string>
+    <string name="voice_preview_finishing">正在识别…</string>
+    <string name="voice_shortcut_left_alt">左 Alt</string>
+    <string name="voice_shortcut_right_alt">右 Alt</string>
+    <string name="voice_hint_configure">设置快捷键</string>
+    <string name="voice_hint_title">语音输入快捷键</string>
+    <string name="voice_hint_message_right_ctrl">请长按键盘右边Ctrl键开始讲话，松开即可输入文本。</string>
+    <string name="voice_hint_message">请长按键盘上的%1$s开始讲话，松开即可输入文本。</string>
+    <string name="voice_hint_done">知道了</string>
+    <string name="voice_hint_never">不再提醒</string>
+    <!-- Printed legends on the physical keyboard shown in the guide. -->
+    <string-array name="voice_hint_key_row_right">
+        <item>M</item><item>,</item><item>.</item><item>/</item><item>Shift</item>
+    </string-array>
+    <string-array name="voice_hint_key_row_left">
+        <item>Shift</item><item>Z</item><item>X</item><item>C</item><item>V</item>
+    </string-array>
+    <string-array name="voice_hint_typing_rows">
+        <item>1234567890</item>
+        <item>QWERTYUIOP</item>
+        <item>ASDFGHJKL</item>
+        <item>ZXCVBNM</item>
+    </string-array>
+    <string name="voice_hint_key_ctrl">Ctrl</string>
+    <string name="voice_hint_key_shift">Shift</string>
+    <string name="voice_hint_key_alt">Alt</string>
+    <string name="voice_hint_key_space">Space</string>
+    <string name="voice_hint_example">今天天气怎么样？</string>
     <string name="panel_symbols">符号</string>
     <string name="panel_space">空格</string>
     <string name="panel_return_letters">返回字母键盘</string>

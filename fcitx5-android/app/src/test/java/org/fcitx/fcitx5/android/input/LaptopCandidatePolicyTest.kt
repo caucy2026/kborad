@@ -11,10 +11,11 @@ class LaptopCandidatePolicyTest {
         assertTrue(LaptopCandidatePolicy.showContent(true, true, true, true, true))
         assertTrue(LaptopCandidatePolicy.showContent(false, true, true, true, true))
     }
-    @Test fun badgeRequiresLiveEditorAndLaptopMode() {
-        assertTrue(LaptopCandidatePolicy.showBadge(true, true))
-        assertFalse(LaptopCandidatePolicy.showBadge(true, false))
-        assertFalse(LaptopCandidatePolicy.showBadge(false, true))
+    @Test fun badgeRequiresLiveEditorAndLaptopModeOutsideVoiceInput() {
+        assertTrue(LaptopCandidatePolicy.showBadge(true, true, false))
+        assertFalse(LaptopCandidatePolicy.showBadge(true, true, true))
+        assertFalse(LaptopCandidatePolicy.showBadge(true, false, false))
+        assertFalse(LaptopCandidatePolicy.showBadge(false, true, false))
     }
     @Test fun popupFlipsAboveCursorAndClampsLeftAndTop() {
         assertEquals(Pair(700f, 600f), LaptopCandidatePolicy.position(950f, 760f, 720f, 300f, 120f, 1000f, 800f, 40f))
