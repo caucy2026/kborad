@@ -1275,8 +1275,8 @@ class InputView(
         // mode ends, but never let it shrink or translate the desktop surface.
         val isFloating = floatingKeyboard.getValue() && !desktopKeyboardMode
         val width = if (isFloating) {
-            resources.displayMetrics.widthPixels * floatingKeyboardWidthPercent.getValue()
-                .coerceIn(floatingWidthPercentRange) / 100
+            floatingWidthPx(resources.displayMetrics.widthPixels, floatingWidthPercentRange,
+                floatingKeyboardWidthPercent.getValue())
         } else {
             matchParent
         }
@@ -1609,8 +1609,8 @@ class InputView(
             height = if (desktopKeyboardMode || minimalKeyboardMode) {
                 0
             } else if (floatingKeyboard.getValue()) {
-                keyboardHeightPx * floatingKeyboardHeightPercent.getValue()
-                    .coerceIn(FLOATING_KEYBOARD_MIN_HEIGHT_PERCENT, FLOATING_KEYBOARD_MAX_HEIGHT_PERCENT) / 100
+                floatingContentHeightPx(keyboardHeightPx, dp(FLOATING_HANDLE_HEIGHT_DP),
+                    floatingKeyboardHeightPercent.getValue())
             } else {
                 keyboardHeightPx
             }
@@ -1871,8 +1871,6 @@ class InputView(
     private companion object {
         const val OVERLAY_PICKER_DP = 48
         const val OVERLAY_PICKER_MARGIN_DP = 30
-        const val FLOATING_KEYBOARD_MIN_HEIGHT_PERCENT = 70
-        const val FLOATING_KEYBOARD_MAX_HEIGHT_PERCENT = 110
         const val FLOATING_KEYBOARD_BOTTOM_OFFSET_DP = 0
         const val FLOATING_KEYBOARD_ELEVATION_DP = 8
         const val FLOATING_HANDLE_SIZE_DP = 112

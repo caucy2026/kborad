@@ -148,11 +148,12 @@ class AppPrefs(private val sharedPreferences: SharedPreferences) {
         val floatingKeyboard = ManagedPreference.PBool(
             sharedPreferences, "floating_keyboard", false
         ).also { it.register() }
+        // Zero means no manual resize yet. Resolve the maximum against the current display.
         val floatingKeyboardWidthPercent = ManagedPreference.PInt(
-            sharedPreferences, "floating_keyboard_width_percent", 42
+            sharedPreferences, "floating_keyboard_width_percent", 0
         )
         val floatingKeyboardHeightPercent = ManagedPreference.PInt(
-            sharedPreferences, "floating_keyboard_height_percent", 92
+            sharedPreferences, "floating_keyboard_height_percent", 0
         )
         val floatingKeyboardPositionX = ManagedPreference.PInt(
             sharedPreferences, "floating_keyboard_position_x", 500

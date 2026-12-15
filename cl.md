@@ -1,5 +1,10 @@
 # KBoard 输入法项目变更日志（cl）
 
+## 2026-12-15 - 悬浮键盘默认取当前缩放上限（未发布）
+
+- 原先未设置大小时按屏宽 42%、内容基准高度 92% 显示。现由 AppPrefs.kt 区分未设置和已保存的比例，InputView.kt、FloatingKeyboardWidth.kt 使用现有宽度上限 65% 和基准高度的 110%（总高含 48dp 拖动区）。不覆盖已有尺寸，不改缩放手势、吸底、位置存储和其他键盘模式。
+- 新增 FloatingKeyboardSizeTest.kt；本机 Kotlin/JUnit 独立运行 FloatingKeyboardSizeTest 与 KeyboardPositionTest 共 6 项通过。Gradle 离线 :app:testDebugUnitTest 因缺少 Kotlin DSL 6.5.2 等依赖未进入测试。尚未编译 APK 或验证真机；需用未保存尺寸的配置检查初始大小和缩小后恢复。
+
 ## 2026-12-15 - 1.4.32 / 493 已正式上架 KEMI 商城
 
 - 11:49:16 原应用 20 正式发布，历史编号 921，双屏、可取消。公开列表与详情为 493，正式回下载和验收原包逐字节一致。433 可升级，493 不重复更新，503 不降级。156 端核实正式说明并从商城打开设置页。[发布记录](release/1.4.32/README.md) · [正式回执](release/1.4.32/market/public493-final.json)
