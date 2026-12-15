@@ -1,0 +1,83 @@
+{
+  "app_id": 20,
+  "os": "android",
+  "package": "com.newlink.kemi.kboard",
+  "version": "1.4.32",
+  "code": 493,
+  "source": "6270e77db8b9aa5896121eb93682718e470f0453",
+  "public_cdn": {
+    "url": "https://cdn.newlink-sz.com/kemiAppStore/apk/2026/12/1797305888782_c8c88215_kboard-1_4_32-493-release.apk",
+    "bytes": 45781139,
+    "sha256": "650da2f0424bc12376721fb8e5ce2b4e9aae8820b591e7b6ff5106865956e9b2",
+    "verified_at": "2026-12-15T03:50:24.395685+00:00",
+    "http": 200,
+    "identical_to_frozen_apk": true
+  },
+  "category": "工作",
+  "platforms": [
+    "pad2"
+  ],
+  "force_update": false,
+  "history": {
+    "history_id": 921,
+    "version_name": "1.4.32",
+    "version_code": 493,
+    "release_notes": "版本 1.4.32：优化数字与符号键盘，支持连续输入和滑动切换符号分类。默认使用悬浮小键盘，优化光标避让和最小缩放尺寸，修复反复切换模式后拖动位置逐渐偏移的问题。扩展外接键盘语音快捷键与连续听写，在软键盘上新增随音量变化的彩环和横向滚动字幕。",
+    "published_at": "2026-12-15T03:49:16.000Z"
+  },
+  "catalog_count": 37,
+  "unchanged_fields": [
+    "app_id",
+    "app_name",
+    "package_name",
+    "os_type",
+    "category",
+    "short_desc",
+    "long_desc",
+    "icon",
+    "platforms",
+    "screenshots",
+    "price_type",
+    "price",
+    "promo_image",
+    "list_in_store"
+  ],
+  "update_checks": [
+    {
+      "local_version_code": 433,
+      "version_code": 493,
+      "has_update": true,
+      "pending_review": false,
+      "file_size": "45781139",
+      "file_size_bytes": 45781139,
+      "force_update": false
+    },
+    {
+      "local_version_code": 493,
+      "version_code": 493,
+      "has_update": false,
+      "pending_review": false,
+      "file_size": "45781139",
+      "file_size_bytes": 45781139,
+      "force_update": false
+    },
+    {
+      "local_version_code": 503,
+      "version_code": 493,
+      "has_update": false,
+      "pending_review": false,
+      "file_size": "45781139",
+      "file_size_bytes": 45781139,
+      "force_update": false
+    }
+  ],
+  "previous": {
+    "name": "1.4.26",
+    "version_code": 433,
+    "sha256": "2a035210c99879a7700703946d55012a8a91df4c723526065badc69530411010"
+  },
+  "no_update_download_suppressed": true,
+  "public_detail_size_fields": [
+    "file_size"
+  ]
+}

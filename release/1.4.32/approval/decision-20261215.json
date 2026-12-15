@@ -1,0 +1,36 @@
+{
+  "version": "1.4.32",
+  "code": 493,
+  "sha256": "650da2f0424bc12376721fb8e5ce2b4e9aae8820b591e7b6ff5106865956e9b2",
+  "source_revision": "6270e77db8b9aa5896121eb93682718e470f0453",
+  "gate": "PASS",
+  "scope": "H730 Android, KEMI Store 20",
+  "date": "2026-12-15",
+  "evidence": "本次对话，人工验收；用户明确免交新系统报告。非自动化实测、非镜像级独立核验。",
+  "manual": {
+    "F-VOICE-ANDROID": "1. 触屏麦克风和右 Ctrl 松开停止拾音，单次提交。",
+    "R-CANCEL-ANDROID": "2. 移动取消、Esc、换框和密码框无误提交。",
+    "C-CONTINUOUS-ANDROID": "3. 停顿续说，内容完整无重复。",
+    "C-BINDINGS-ANDROID": "4. 长按只启动一次，不再提醒在重连后保持。",
+    "C-VOICE-PREVIEW-ANDROID": "5. 半屏、悬浮、极简和远程键盘深浅色显示及结束恢复。",
+    "G4-ANDROID-NETWORK": "6. 离线重试有界，恢复后单会话；无重试次数遥测。",
+    "G1-ANDROID-CLEAN-INSTALL": "7. 用户沿用同包 20261211 新系统首次开麦免弹窗、预置默认双屏、录音权限及 AppOps 实测，免交外部报告。未取得独立镜像记录。"
+  },
+  "waived": {
+    "G4-ANDROID-PERMISSIONS": "8. 隔离环境录音拒绝、授予及已豁免的撤销，本次免测，不算实测通过。",
+    "R-THIRDIME-ANDROID": "切换搜狗后透明残窗拦截首次收起。",
+    "R-RETURN-FROM-KEYBOARD-ANDROID": "普通外接键盘连接中换框误弹、断开后点框不恢复。"
+  },
+  "not_applicable": {
+    "F-CHORDS-ANDROID": "已移除的全屏桌面键盘组合键。"
+  },
+  "counts": {
+    "applicable_pass": 28,
+    "manual_included": 7,
+    "waived": 3,
+    "not_applicable": 1,
+    "total": 32
+  },
+  "decision_file": "release15-verdict.json",
+  "limits": "1.4.32 Android 493 only. Not transferable to 503 or any other hash."
+}
