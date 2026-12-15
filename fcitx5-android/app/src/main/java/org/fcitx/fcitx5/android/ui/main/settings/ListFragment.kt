@@ -12,6 +12,7 @@ import android.view.ViewGroup
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.activityViewModels
 import org.fcitx.fcitx5.android.core.Key
+import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.RawConfig
 import org.fcitx.fcitx5.android.ui.common.BaseDynamicListUi
 import org.fcitx.fcitx5.android.ui.common.DynamicListUi
@@ -60,13 +61,13 @@ class ListFragment : Fragment() {
                             BaseDynamicListUi.Mode.ChooseOne { arrayOf(true, false) },
                             initialEntries = cfg.subItems?.map { it.value.toBoolean() } ?: listOf(),
                             enableOrder = true,
-                            show = { it.toString() }
+                            show = { ctx.getString(if (it) R.string.enabled else R.string.disabled) }
                         )
                     }
                     ConfigType.TyInt -> {
                         ctx.DynamicListUi(
                             BaseDynamicListUi.Mode.FreeAdd(
-                                hint = "integer",
+                                hint = ctx.getString(R.string.integer_hint),
                                 converter = { it.toInt() },
                                 validator = { it.toIntOrNull() != null }
                             ),

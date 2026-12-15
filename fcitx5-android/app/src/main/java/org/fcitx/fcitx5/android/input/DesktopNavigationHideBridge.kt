@@ -16,6 +16,7 @@ import android.util.Log
 import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
+import org.fcitx.fcitx5.android.R
 
 /**
  * Routes the visible D0 navigation-bar hide affordance back to a D2-owned IME session.
@@ -96,7 +97,7 @@ internal object DesktopNavigationHideBridge {
         val displayContext = context.applicationContext.createDisplayContext(display)
         val density = displayContext.resources.displayMetrics.density
         val view = View(displayContext).apply {
-            contentDescription = "Hide KBoard"
+            contentDescription = displayContext.getString(R.string.hide_keyboard)
             setOnClickListener {
                 disarm()
                 FcitxInputMethodService.hideFromNavigationBridge()

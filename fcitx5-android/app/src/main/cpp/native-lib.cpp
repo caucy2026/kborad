@@ -6,7 +6,10 @@
 
 #include <sys/stat.h>
 
+#include <libintl.h>
 #include <memory>
+#include <mutex>
+#include <unordered_map>
 #include <future>
 #include <fstream>
 
@@ -47,6 +50,22 @@
 #include "helper-types.h"
 #include "object-conversion.h"
 
+
+// Java 侧也会直接查询翻译，重载目录时不能有并发读取。
+static std::mutex translationMutex;
+
+static void registerTranslationDomain(const char *domain, const char *dir, const char *locale) {
+    // Fcitx 在进程内只注册一次同名域。引擎停止后按需重载，切回英文时也要清掉旧译文。
+    static std::unordered_map<std::string, std::string> domainLocales;
+    auto [it, inserted] = domainLocales.try_emplace(domain, locale);
+    if (inserted) {
+        fcitx::registerDomain(domain, dir);
+    } else if (it->second != locale) {
+        closeLoadedMessageCatalog(domain);
+        bindtextdomain(domain, dir);
+        it->second = locale;
+    }
+}
 
 class Fcitx {
 public:
@@ -193,6 +212,15 @@ public:
         conf.save(*cfg);
         auto desc = topLevel.get("desc", true);
         conf.dumpDescription(*desc);
+        // 引擎翻译缺失时用应用词表补齐显示标签，保留原配置值和枚举标识。
+        desc->visitSubItems([](fcitx::RawConfig &item, const std::string &) {
+            if (!item.value().empty() &&
+                (item.name() == "Description" || item.name() == "Tooltip" ||
+                 (item.parent() && item.parent()->name() == "EnumI18n"))) {
+                item.setValue(fcitx::translateDomain("fcitx5-android", item.value()));
+            }
+            return true;
+        }, "", true);
         return topLevel;
     }
 
@@ -579,16 +607,17 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
     setenv("LUA_PATH", lua_path.c_str(), 1);
     setenv("LUA_CPATH", lua_cpath.c_str(), 1);
 
-    const char *locale_dir_char = locale_dir.c_str();
-    fcitx::registerDomain("fcitx5", locale_dir_char);
-    fcitx::registerDomain("fcitx5-lua", locale_dir_char);
-    fcitx::registerDomain("fcitx5-chinese-addons", locale_dir_char);
-    fcitx::registerDomain("fcitx5-android", locale_dir_char);
-
-    const int extDomainsSize = env->GetArrayLength(extDomains);
-    for (int i = 0; i < extDomainsSize; i++) {
-        auto domain = JRef<jstring>(env, env->GetObjectArrayElement(extDomains, i));
-        fcitx::registerDomain(CString(env, domain), locale_dir_char);
+    {
+        std::lock_guard<std::mutex> lock(translationMutex);
+        for (const auto *domain : {"fcitx5", "fcitx5-lua", "fcitx5-chinese-addons",
+                                   "fcitx5-anthy", "fcitx5-chewing", "fcitx5-hangul", "fcitx5-android"}) {
+            registerTranslationDomain(domain, locale_dir.c_str(), *locale_);
+        }
+        const int extDomainsSize = env->GetArrayLength(extDomains);
+        for (int i = 0; i < extDomainsSize; i++) {
+            auto domain = JRef<jstring>(env, env->GetObjectArrayElement(extDomains, i));
+            registerTranslationDomain(CString(env, domain), locale_dir.c_str(), *locale_);
+        }
     }
 
     auto candidateListCallback = [](const std::vector<CandidateEntity> &candidates, const int total) {
@@ -738,8 +767,14 @@ Java_org_fcitx_fcitx5_android_core_Fcitx_startupFcitx(
 extern "C"
 JNIEXPORT jstring JNICALL
 Java_org_fcitx_fcitx5_android_core_Fcitx_getFcitxTranslation(JNIEnv *env, jclass clazz, jstring domain, jstring str) {
-    const char *t = fcitx::translateDomain(*CString(env, domain), *CString(env, str));
-    return env->NewStringUTF(t);
+    // 未命中时 gettext 会返回传入的原串，保持其有效直到复制到 Java。
+    std::lock_guard<std::mutex> lock(translationMutex);
+    CString source(env, str);
+    std::string text = fcitx::translateDomain(*CString(env, domain), *source);
+    if (text == *source && !text.empty()) {
+        text = fcitx::translateDomain("fcitx5-android", text);
+    }
+    return env->NewStringUTF(text.c_str());
 }
 
 extern "C"

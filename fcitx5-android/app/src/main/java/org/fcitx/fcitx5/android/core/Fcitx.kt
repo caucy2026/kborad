@@ -37,6 +37,10 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
     override val isReady
         get() = lifecycle.currentState == FcitxLifecycle.State.READY
 
+    @Volatile
+    var activeLocale: String? = null
+        private set
+
     override var inputMethodEntryCached =
         InputMethodEntry(context.getString(R.string._not_available_))
         private set
@@ -435,6 +439,7 @@ class Fcitx(private val context: Context) : FcitxAPI, FcitxLifecycleOwner {
         override fun nativeStartup() {
             DataManager.sync()
             val locale = Locales.fcitxLocale
+            activeLocale = locale
             val dataDir = DataManager.dataDir.absolutePath
             val plugins = DataManager.getLoadedPlugins()
             val nativeLibDir = StringBuilder(context.applicationInfo.nativeLibraryDir)

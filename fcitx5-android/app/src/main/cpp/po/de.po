@@ -17,10 +17,10 @@ msgstr ""
 "Plural-Forms: nplurals=2; plural=(n != 1);\n"
 
 msgid "Android Frontend"
-msgstr ""
+msgstr "Android-Oberfläche"
 
 msgid "Android Keyboard"
-msgstr ""
+msgstr "Android-Tastatur"
 
 msgid "Word hint"
 msgstr "Worthinweis"
@@ -29,22 +29,272 @@ msgid "Enable word hint"
 msgstr "Worthinweis aktivieren"
 
 msgid "Enable word hint when using physical keyboard"
-msgstr ""
+msgstr "Wortvorschläge bei physischer Tastatur aktivieren"
 
 msgid "Disable word hint based on editor attributes"
-msgstr ""
+msgstr "Wortvorschläge je nach Eingabefeld deaktivieren"
 
 msgid "Word hint page size"
 msgstr "Seitengröße des Worthinweises"
 
 msgid "Choose key modifier"
-msgstr ""
+msgstr "Modifikatortaste für die Wortauswahl"
 
 msgid "Insert space between words"
-msgstr ""
+msgstr "Leerzeichen zwischen Wörtern einfügen"
 
 msgid "Android Toast & Notification"
-msgstr ""
+msgstr "Android-Meldungen und Benachrichtigungen"
 
 msgid "Hidden Notifications"
-msgstr ""
+msgstr "Ausgeblendete Benachrichtigungen"
+
+# 内置输入法的设置标签，仅在引擎缺译时使用。
+msgid "Commit current preedit"
+msgstr "Aktuelle Eingabe übernehmen"
+
+msgid "Commit default selection"
+msgstr "Standardauswahl übernehmen"
+
+msgid "Custom"
+msgstr "Benutzerdefiniert"
+
+msgid "Do not show"
+msgstr "Nicht anzeigen"
+
+msgid "Composing pinyin"
+msgstr "Pinyin-Eingabe"
+
+msgid "Commit preview"
+msgstr "Vorschau der Übernahme"
+
+msgid "Only Clear candidates"
+msgstr "Nur Vorschläge löschen"
+
+msgid "Clear candidates & backspace"
+msgstr "Vorschläge und letztes Zeichen löschen"
+
+msgid "Backspace when not using on-screen keyboard"
+msgstr "Ohne Bildschirmtastatur ein Zeichen löschen"
+
+msgid "None"
+msgstr "Keine"
+
+msgid "Common Typo"
+msgstr "Häufige Tippfehler"
+
+msgid "Match Letter in lower case"
+msgstr "Als Kleinbuchstaben vergleichen"
+
+msgid "Inner Segment (xian -> xi'an)"
+msgstr "Silben teilen (xian → xi'an)"
+
+msgid "Inner Segment for Short Pinyin (qie -> qi'e)"
+msgstr "Kurze Silben teilen (qie → qi'e)"
+
+msgid "Match partial finals (e -> en, eng, ei)"
+msgstr "Unvollständige Silbenenden zulassen (e → en, eng, ei)"
+
+msgid "Match partial shuangpin if input length is longer than 4"
+msgstr "Ab 5 Zeichen unvollständiges Shuangpin zulassen"
+
+msgid "Correction Layout"
+msgstr "Layout für die Korrektur"
+
+msgid "Shuangpin Profile"
+msgstr "Shuangpin-Profil"
+
+msgid "Show current shuangpin mode"
+msgstr "Aktuellen Shuangpin-Modus anzeigen"
+
+msgid "Candidates Per Page"
+msgstr "Vorschläge pro Seite"
+
+msgid "Show English Candidates"
+msgstr "Englische Vorschläge anzeigen"
+
+msgid "Show symbol candidates"
+msgstr "Symbole vorschlagen"
+
+msgid "Show Chaizi candidates"
+msgstr "Zeichen nach Bestandteilen vorschlagen"
+
+msgid "Enable more Characters after Unicode CJK Extension B"
+msgstr "Weitere Zeichen nach Unicode CJK-Erweiterung B zulassen"
+
+msgid "Show stroke candidates when typing with h(一), s(丨), p(丿), n(㇏), z(𠃍)"
+msgstr "Strichvorschläge bei Eingabe von h(一), s(丨), p(丿), n(㇏), z(𠃍)"
+
+msgid "Enable Cloud Pinyin"
+msgstr "Cloud-Pinyin aktivieren"
+
+msgid "Configure Cloud Pinyin"
+msgstr "Cloud-Pinyin einrichten"
+
+msgid "Cloud Pinyin Candidate Order"
+msgstr "Position der Cloud-Vorschläge"
+
+msgid "Show animation when Cloud Pinyin is loading"
+msgstr "Ladeanimation für Cloud-Pinyin anzeigen"
+
+msgid "Always show Cloud Pinyin place holder"
+msgstr "Platzhalter für Cloud-Pinyin immer anzeigen"
+
+msgid "Preedit Mode"
+msgstr "Darstellung der Eingabe"
+
+msgid "Fix embedded preedit cursor at the beginning of the preedit"
+msgstr "Cursor bei Inline-Eingabe am Anfang fixieren"
+
+msgid "Show complete pinyin in preedit"
+msgstr "Vollständiges Pinyin bei der Eingabe anzeigen"
+
+msgid "Keep the current typed text for next input prediction"
+msgstr "Aktuellen Text für die nächste Vorhersage behalten"
+
+msgid "Keep the current typed text for future prediction."
+msgstr "Eingegebenen Text für künftige Vorhersagen behalten."
+
+msgid "Number of Predictions"
+msgstr "Anzahl der Vorhersagen"
+
+msgid "Backspace behavior on prediction"
+msgstr "Rücktaste bei Vorhersagen"
+
+msgid "Previous Page"
+msgstr "Vorherige Seite"
+
+msgid "Previous Candidate"
+msgstr "Vorheriger Vorschlag"
+
+msgid "Select Current Candidate"
+msgstr "Aktuellen Vorschlag auswählen"
+
+msgid "Commit Raw Input"
+msgstr "Unveränderte Eingabe übernehmen"
+
+msgid "Select Second Candidate"
+msgstr "Zweiten Vorschlag auswählen"
+
+msgid "Select Third Candidate"
+msgstr "Dritten Vorschlag auswählen"
+
+msgid "Use Keypad as Selection key"
+msgstr "Mit Ziffernblock auswählen"
+
+msgid "Choose Character from Phrase"
+msgstr "Zeichen aus Ausdruck auswählen"
+
+msgid "N-th key in the option will select the N-th character in the current candidate."
+msgstr "Die n-te Taste wählt das n-te Zeichen im aktuellen Vorschlag."
+
+msgid "Choose Last Character from Phrase"
+msgstr "Letztes Zeichen aus Ausdruck auswählen"
+
+msgid "Use BackSpace to cancel the selection"
+msgstr "Auswahl mit Rücktaste aufheben"
+
+msgid "Filter by stroke"
+msgstr "Nach Strichen filtern"
+
+msgid "Number of Sentences"
+msgstr "Anzahl der Sätze"
+
+msgid "Number of Phrase Candidates"
+msgstr "Anzahl vorgeschlagener Ausdrücke"
+
+msgid "Set to 0 will show all candidates."
+msgstr "Bei 0 werden alle Vorschläge angezeigt."
+
+msgid "Prompt long word length when input length over (0 for disable)"
+msgstr "Wortlänge ab dieser Eingabelänge anzeigen (0 deaktiviert)"
+
+msgid "Manage Dictionaries"
+msgstr "Wörterbücher verwalten"
+
+msgid "Manage Custom Phrase"
+msgstr "Eigene Ausdrücke verwalten"
+
+msgid "Configure Simplified/Traditional Chinese Conversion"
+msgstr "Umwandlung zwischen Kurz- und Langzeichen einrichten"
+
+msgid "Use V to trigger quickphrase"
+msgstr "Textbausteine mit V aufrufen"
+
+msgid "Quick Phrase"
+msgstr "Textbausteine"
+
+msgid "Regular expression to trigger quick phrase"
+msgstr "Regulärer Ausdruck für Textbausteine"
+
+msgid "Enter quickphrase mode when current input matches any regular expression from the list."
+msgstr "Textbausteine aktivieren, wenn die Eingabe einem der regulären Ausdrücke entspricht."
+
+msgid "Fuzzy Pinyin"
+msgstr "Unscharfes Pinyin"
+
+msgid "Combine on Double Stroke"
+msgstr "Bei doppeltem Anschlag kombinieren"
+
+msgid "Combine Non Choseong"
+msgstr "Auch Zeichen außer Anfangskonsonanten kombinieren"
+
+msgid "Clear"
+msgstr "Löschen"
+
+msgid "Select candidate with arrow key"
+msgstr "Vorschläge mit Pfeiltasten auswählen"
+
+msgid "Candidate List Layout"
+msgstr "Ausrichtung der Vorschlagsliste"
+
+msgid "Action when switching input method"
+msgstr "Beim Wechsel der Eingabemethode"
+
+msgid "Enable easy symbol"
+msgstr "Einfache Symboleingabe aktivieren"
+
+msgid "Corner bracket and Middle Dot"
+msgstr "Japanische Klammern und Mittelpunkt"
+
+msgid "Corner bracket and wide slash"
+msgstr "Japanische Klammern und breiter Schrägstrich"
+
+msgid "Number of convert key presses to Show Candidate"
+msgstr "Anzahl der Tastendrücke zur Anzeige der Vorschläge"
+
+msgid "Initial Input mode"
+msgstr "Anfänglicher Eingabemodus"
+
+msgid "Ten key type"
+msgstr "Art des Ziffernblocks"
+
+msgid "Behavior on a comma or a period"
+msgstr "Verhalten bei Komma oder Punkt"
+
+msgid "Show symbol style"
+msgstr "Symbolstil anzeigen"
+
+msgid "THL PinYin Keyboard"
+msgstr "THL PinYin-Tastatur"
+
+msgid "MPS2 PinYin Keyboard"
+msgstr "MPS2 PinYin-Tastatur"
+
+msgid "Colemak Keyboard"
+msgstr "Colemak-Tastatur"
+
+msgid "Colemak-DH ANSI Keyboard"
+msgstr "Colemak-DH ANSI-Tastatur"
+
+msgid "Colemak-DH Orth Keyboard"
+msgstr "Colemak-DH Orth-Tastatur"
+
+msgid "Key"
+msgstr "Taste"
+
+msgid "Order"
+msgstr "Reihenfolge"
+
+msgid "Phrase"
+msgstr "Ausdruck"

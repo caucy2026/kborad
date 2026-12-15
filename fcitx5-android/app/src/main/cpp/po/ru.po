@@ -49,3 +49,9 @@ msgstr "Всплывающие подсказки и уведомления Andr
 
 msgid "Hidden Notifications"
 msgstr "Скрытые уведомления"
+
+msgid "Wide latin"
+msgstr "Полноширинная латиница"
+
+msgid "BackSpace"
+msgstr "Удаление слева"

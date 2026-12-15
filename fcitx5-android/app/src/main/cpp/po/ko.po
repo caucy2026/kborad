@@ -21,3 +21,199 @@ msgstr "안드로이드 프론트엔드"
 
 msgid "Android Keyboard"
 msgstr "안드로이드 키보드"
+
+msgid "Word hint"
+msgstr "단어 추천"
+
+msgid "Enable word hint"
+msgstr "단어 추천 사용"
+
+msgid "Enable word hint when using physical keyboard"
+msgstr "물리 키보드 사용 시 단어 추천"
+
+msgid "Disable word hint based on editor attributes"
+msgstr "편집기 속성에 따라 단어 추천 끄기"
+
+msgid "Word hint page size"
+msgstr "페이지당 추천 단어 수"
+
+msgid "Choose key modifier"
+msgstr "단어 선택용 보조 키"
+
+msgid "Insert space between words"
+msgstr "단어 사이에 공백 삽입"
+
+msgid "Android Toast & Notification"
+msgstr "Android 메시지 및 알림"
+
+msgid "Hidden Notifications"
+msgstr "숨긴 알림"
+
+# 内置输入法的设置标签，仅在引擎缺译时使用。
+msgid "Clear"
+msgstr "지우기"
+
+msgid "Commit current preedit"
+msgstr "현재 조합 확정"
+
+msgid "Commit default selection"
+msgstr "기본 후보 확정"
+
+msgid "Do not show"
+msgstr "표시 안 함"
+
+msgid "Composing pinyin"
+msgstr "조합 중인 병음"
+
+msgid "Commit preview"
+msgstr "확정할 텍스트 미리보기"
+
+msgid "Only Clear candidates"
+msgstr "후보만 지우기"
+
+msgid "Clear candidates & backspace"
+msgstr "후보와 이전 문자 지우기"
+
+msgid "Backspace when not using on-screen keyboard"
+msgstr "화상 키보드를 사용하지 않을 때 이전 문자 지우기"
+
+msgid "None"
+msgstr "없음"
+
+msgid "Common Typo"
+msgstr "자주 발생하는 오타"
+
+msgid "Match Letter in lower case"
+msgstr "소문자로 변환하여 일치 여부 확인"
+
+msgid "Correction Layout"
+msgstr "교정용 자판 배열"
+
+msgid "Candidates Per Page"
+msgstr "페이지당 후보 수"
+
+msgid "Show English Candidates"
+msgstr "영어 후보 표시"
+
+msgid "Show symbol candidates"
+msgstr "기호 후보 표시"
+
+msgid "Show Chaizi candidates"
+msgstr "한자 구성 요소로 후보 표시"
+
+msgid "Enable more Characters after Unicode CJK Extension B"
+msgstr "유니코드 CJK 확장 B 이후 문자 사용"
+
+msgid "Show stroke candidates when typing with h(一), s(丨), p(丿), n(㇏), z(𠃍)"
+msgstr "h(一), s(丨), p(丿), n(㇏), z(𠃍) 입력 시 획 후보 표시"
+
+msgid "Configure Cloud Pinyin"
+msgstr "클라우드 병음 설정"
+
+msgid "Cloud Pinyin Candidate Order"
+msgstr "클라우드 병음 후보 순서"
+
+msgid "Show animation when Cloud Pinyin is loading"
+msgstr "클라우드 병음 로딩 애니메이션 표시"
+
+msgid "Always show Cloud Pinyin place holder"
+msgstr "클라우드 병음 후보 자리 항상 표시"
+
+msgid "Preedit Mode"
+msgstr "조합 표시 모드"
+
+msgid "Keep the current typed text for next input prediction"
+msgstr "다음 입력 예측을 위해 현재 텍스트 유지"
+
+msgid "Keep the current typed text for future prediction."
+msgstr "이후 예측을 위해 입력한 텍스트를 유지합니다."
+
+msgid "Number of Predictions"
+msgstr "예측 후보 수"
+
+msgid "Backspace behavior on prediction"
+msgstr "예측 중 백스페이스 동작"
+
+msgid "Action when switching input method"
+msgstr "입력기 전환 시 동작"
+
+msgid "Select Current Candidate"
+msgstr "현재 후보 선택"
+
+msgid "Commit Raw Input"
+msgstr "변환 없이 입력 확정"
+
+msgid "N-th key in the option will select the N-th character in the current candidate."
+msgstr "설정한 키의 순서에 해당하는 글자를 현재 후보에서 선택합니다."
+
+msgid "Choose Last Character from Phrase"
+msgstr "구절에서 마지막 글자 선택"
+
+msgid "Use BackSpace to cancel the selection"
+msgstr "백스페이스로 선택 취소"
+
+msgid "Number of Phrase Candidates"
+msgstr "구절 후보 수"
+
+msgid "Set to 0 will show all candidates."
+msgstr "0으로 설정하면 모든 후보가 표시됩니다."
+
+msgid "Manage Dictionaries"
+msgstr "사전 관리"
+
+msgid "Manage Custom Phrase"
+msgstr "사용자 문구 관리"
+
+msgid "Configure Simplified/Traditional Chinese Conversion"
+msgstr "간체 및 번체 변환 설정"
+
+msgid "Regular expression to trigger quick phrase"
+msgstr "빠른 문구를 호출할 정규식"
+
+msgid "Enter quickphrase mode when current input matches any regular expression from the list."
+msgstr "입력이 목록의 정규식과 일치하면 빠른 문구 모드로 전환합니다."
+
+msgid "Fuzzy Pinyin"
+msgstr "퍼지 병음"
+
+msgid "Select candidate with arrow key"
+msgstr "화살표 키로 후보 선택"
+
+msgid "Enable easy symbol"
+msgstr "간편 기호 입력 사용"
+
+msgid "Number of convert key presses to Show Candidate"
+msgstr "후보를 표시할 변환 키 누름 횟수"
+
+msgid "Initial Input mode"
+msgstr "초기 입력 모드"
+
+msgid "Behavior on a comma or a period"
+msgstr "쉼표 또는 마침표 입력 시 동작"
+
+msgid "Show symbol style"
+msgstr "기호 스타일 표시"
+
+msgid "THL PinYin Keyboard"
+msgstr "THL PinYin 자판"
+
+msgid "MPS2 PinYin Keyboard"
+msgstr "MPS2 PinYin 자판"
+
+msgid "Colemak Keyboard"
+msgstr "Colemak 자판"
+
+msgid "Colemak-DH ANSI Keyboard"
+msgstr "Colemak-DH ANSI 자판"
+
+msgid "Colemak-DH Orth Keyboard"
+msgstr "Colemak-DH Orth 자판"
+
+msgid "Key"
+msgstr "키"
+
+msgid "Order"
+msgstr "순서"
+
+msgid "Phrase"
+msgstr "문구"

@@ -164,7 +164,9 @@ class FcitxApplication : Application() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         ThemeManager.onSystemPlatteChange(newConfig)
+        val previous = Locales.fcitxLocale
         Locales.onLocaleChange(newConfig)
+        if (Locales.fcitxLocale != previous) FcitxDaemon.onLocaleChanged()
     }
 
     companion object {

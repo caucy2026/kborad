@@ -90,6 +90,7 @@ internal class MsftSession(
             checkCode("start", recognizer.start(locale, listener))
             if (cancelled) { release(true); return@execute }
             if (pcm == null) startMicrophone()
+            Timber.i("MSFT listening locale=%s", locale)
             listening()
             nextFrameAt = SystemClock.elapsedRealtime()
             worker.execute(::pump)

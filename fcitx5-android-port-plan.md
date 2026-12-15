@@ -1,5 +1,32 @@
 # fcitx5-android 移植到 V900 平板计划
 
+<a id="etoe-1415-304"></a>
+
+## 2026-12-15 ETOE 1.4.15（304）内测包
+
+- `gradle.properties` 的 `buildVersionName` 与 `build-logic/convention/src/main/kotlin/Versions.kt` 的 `baseVersionName` 均为 `1.4.15`。沿用 `baseVersionCode * 10 + abiId`，本版 arm64 使用 `30 * 10 + 4 = 304`，x86 与 x86_64 分别预留 305、306。本批只构建 arm64。复核时以最终 APK 清单为准。
+- 沿用 R10 隔离环境，在 `fcitx5-android/` 运行 `./scripts/assemble-release-local.sh --offline --max-workers=4 --console=plain`。恢复 `KeyView.kt` 后重新核对 65 项构建输入，使用重建产物。通过 `aapt2 dump badging` 确认包名 `com.newlink.etoe.eboard`、版本 1.4.15、版本码 304 和 `arm64-v8a`。用 `dexdump -d` 检查最终 DEX，`ImageKeyView` 直接使用 `Enter`，`InputView` 保留桌面无障碍资源引用。
+- 内测包为 `release-output/etoe-1.4.15-304/ETOE-KBoard-1.4.15+304-arm64-v8a-internal-release.apk`，60,838,719 字节，SHA-256 为 `6378b488ec16594e5e5d2221582af8167285ab597d8d71a3e94f481535b39b9f`。唯一平台签名、v1/v2 及 `zipalign -c -P 16 4` 均通过。同批普通包的 955 个非签名文件逐项一致，内测包额外含原授权文件。435 个保留的可译字符串均覆盖 12 种语言，11 份应用 MO 与 R10 一致。仅限受控内测，不入库，未装机。
+
+<a id="etoe-r10-20261215"></a>
+
+## 2026-12-15 ETOE R10 内测包与原生翻译刷新
+
+- 在 R9 的隔离构建目录核对 63 项输入，执行 `./scripts/assemble-release-local.sh --offline --max-workers=4 --console=plain`。本地受控内测包为 `release-output/etoe-12lang-asr-20261215/ETOE-KBoard-1.4.14-303-12lang-asr-r10-arm64-internal-release.apk`，60,838,719 字节，SHA-256 为 `a96e804b3eeebf93d28c3f7ccd9f4060c0bde7d02db2327409a7988afe6cfb36`。包名、ABI 和版本号沿用 R9，以哈希区分。同批普通 Release 的 955 个非签名文件与内测包内容一致，内测包额外包含一个授权文件，限受控分发，禁止入库。
+- `apksigner verify --verbose --print-certs "$APK"` 确认唯一平台签名、v1 和 v2 通过，`zipalign -c -P 16 4 "$APK"` 通过。使用 `adb -s "$SERIAL" install -r "$APK"` 后重启应用，已核对生效的 `base.apk` 哈希。未清除数据或改写系统分区。
+- 进程内重新启动引擎时，Fcitx 会跳过同名翻译域的重复注册。仅引用预编译 libintl-lite 头文件，复用 `libFcitx5Utils.so` 导出的接口。旧引擎退出并设置新语言环境后，在创建新实例前按域关闭并重新绑定语言包，同时与 Java 直接查译文的入口互斥。切回英文也要释放旧目录。验证时应保持应用进程号不变，冷启动会掩盖缓存问题。
+- `aapt2 dump resources "$APK"` 确认打包保留的 435 个可译字符串均有 12 种语言，通用语音错误及麦克风开始、停止共 36 个值与源文件一致。11 份非英语应用 MO 文件头和 GNU gettext 解析通过。本地同目录 `advanced-en.png`、`advanced-ja.png`、`advanced-restored.png` 和 `mic-ui.txt` 保存本轮实机核验结果。
+
+<a id="etoe-r9-20261214"></a>
+
+## 2026-12-14 ETOE R9 十二语种设置与听写内测包
+
+- 沿用下节的隔离 Linux 构建环境和原生依赖。校验 59 项输入文件，在 `fcitx5-android/` 执行 `./scripts/assemble-release-local.sh --offline --max-workers=4 --console=plain`。受控签名流程仅对本次内部批次加入已授权语音资源。与普通 Release 逐项比较，955 个非签名文件内容一致，额外一个内部授权文件。不要把包或授权文件提交到 Git 或公开分发。
+- `com.newlink.etoe.eboard`，`arm64-v8a`，1.4.14（303）。本机产物为 `release-output/etoe-12lang-asr-20261214/ETOE-KBoard-1.4.14-303-12lang-asr-r9-arm64-internal-release.apk`，60,834,623 字节。SHA-256 为 `692cc5e5bb7c8df6e0987cf8e717141b57b752325b5991e42ff6615c0cf52093`。版本号相同的多次构建须按哈希辨别。
+- 使用 `apksigner verify --verbose --print-certs "$APK"` 校验，仅一个签名者，证书与下节平台指纹一致，v1 和 v2 均通过。`zipalign -c -P 16 4 "$APK"` 通过。按下节命令使用 `adb install -r` 覆盖原应用，重启进程后核对实际生效的 `base.apk`，哈希一致。系统预装分区未修改，未清除用户数据。
+- 上游 CMake 在配置阶段枚举 PO。仅新增 PO 时增量编译可能遗漏新语言，R6 曾缺少意、法、葡、阿四种译文。将 `app/src/main/cpp/po/LINGUAS` 加入 `CMAKE_CONFIGURE_DEPENDS`，增加语种时同步更新清单。通过 `aapt2 dump resources "$APK"` 检查实际输出，并在包内确认 11 份非英语 `fcitx5-android.mo` 的魔数为 `de 12 04 95`。使用 GNU gettext 逐条核对设置标签，英语沿用原文。自带引擎还需在加载插件前使用应用的实际 locale 目录注册各自的翻译域。
+- 日语系统实机截图位于本地同级 `pad-ui/r9-*.png`。R9 核对 12 个地区码和听写提示，独立编辑器记录最终提交长度，未将预编辑算作最终结果。设备端测试工具与临时样音均已移除。
+
 <a id="etoe-12lang-20261212"></a>
 
 ## 2026-12-12 ETOE 多语言键盘构建与覆盖验证

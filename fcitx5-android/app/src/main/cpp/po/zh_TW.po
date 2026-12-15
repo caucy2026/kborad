@@ -50,3 +50,13 @@ msgstr "Android 浮動式訊息與通知"
 
 msgid "Hidden Notifications"
 msgstr "隱藏的通知"
+
+# 内置输入法的设置标签，仅在引擎缺译时使用。
+msgid "Match Letter in lower case"
+msgstr "以小寫字母比對"
+
+msgid "N-th key in the option will select the N-th character in the current candidate."
+msgstr "按下第 n 個按鍵會選取目前候選詞中的第 n 個字。"
+
+msgid "Choose Last Character from Phrase"
+msgstr "選取詞組的最後一個字"

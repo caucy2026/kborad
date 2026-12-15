@@ -6,9 +6,11 @@ package org.fcitx.fcitx5.android.utils
 
 import android.content.res.Configuration
 import android.os.Build
+import java.util.Locale
 
 object Locales {
 
+    @Volatile
     lateinit var fcitxLocale: String
         private set
 
@@ -18,25 +20,25 @@ object Locales {
     lateinit var languageWithCountry: String
         private set
 
+    private val supported = setOf("en", "zh", "ja", "ko", "it", "fr", "de", "es", "pt", "ru", "ar")
+
     fun onLocaleChange(configuration: Configuration) {
-        fcitxLocale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-            configuration.locales.let {
-                buildString {
-                    for (i in 0 until it.size()) {
-                        if (i != 0) append(":")
-                        append(it[i].run { "${language}_${country}:$language" })
-                        // since there is not an `en.mo` file, `en` must be the only locale
-                        // in order to use default english translation
-                        if (i == 0 && it[i].language == "en") break
-                    }
-                }
-            }
+        // 原生配置与设置页使用相同的首选语言。没有匹配项时回退到英文原文。
+        val locale = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+            val locales = configuration.locales
+            (0 until locales.size()).map { locales[it] }.firstOrNull { it.language in supported }
         } else {
             @Suppress("DEPRECATION")
-            configuration.locale.run { "${language}_${country}:$language" }
+            configuration.locale?.takeIf { it.language in supported }
+        } ?: Locale.US
+        language = locale.language
+        languageWithCountry = when {
+            language == "zh" && (locale.script == "Hant" || locale.country in setOf("TW", "HK", "MO")) -> "zh_TW"
+            language == "zh" -> "zh_CN"
+            locale.country.isEmpty() -> language
+            else -> "${language}_${locale.country}"
         }
-        languageWithCountry = fcitxLocale.split(':')[0]
-        language = languageWithCountry.split('_')[0]
+        fcitxLocale = if (languageWithCountry == language) language else "$languageWithCountry:$language"
     }
 
 }

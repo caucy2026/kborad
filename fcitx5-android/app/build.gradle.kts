@@ -35,7 +35,11 @@ android {
         // Lint 9.2 still reads this legacy model field for translation coverage.
         // Match the packaged locales; do not suppress MissingTranslation globally.
         @Suppress("DEPRECATION")
-        resourceConfigurations += listOf("en", "zh-rCN", "zh-rTW", "ja-rJP", "ko-rKR")
+        // 听写提示按键盘语种取资源，应用语言选择列表仍由 locales_config.xml 管理。
+        resourceConfigurations += listOf(
+            "en", "zh-rCN", "zh-rTW", "ja-rJP", "ko-rKR",
+            "it-rIT", "fr-rFR", "de-rDE", "es-rES", "pt-rPT", "ru-rRU", "ar-rSA"
+        )
 
         @Suppress("UnstableApiUsage")
         externalNativeBuild {

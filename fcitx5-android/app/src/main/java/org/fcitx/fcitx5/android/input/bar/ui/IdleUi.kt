@@ -5,6 +5,7 @@
 package org.fcitx.fcitx5.android.input.bar.ui
 
 import android.content.Context
+import android.content.res.Resources
 import android.text.TextUtils
 import android.transition.Slide
 import android.transition.TransitionManager
@@ -204,14 +205,19 @@ class IdleUi(
         }
     }
 
-    fun setHideKeyboardIsVoiceInput(isVoiceInput: Boolean) {
+    private var voiceResources = ctx.resources
+    private var showingVoiceButton = false
+
+    fun setHideKeyboardIsVoiceInput(isVoiceInput: Boolean, resources: Resources) {
+        showingVoiceButton = isVoiceInput
+        voiceResources = resources
         voiceSeparator.visibility = if (isVoiceInput) View.VISIBLE else View.GONE
         if (isVoiceInput) {
             hideKeyboardButton.setIcon(R.drawable.ic_baseline_keyboard_voice_24)
             hideKeyboardButton.setIconTintColor(theme.altKeyTextColor)
             hideKeyboardButton.useFullSizeIcon()
             hideKeyboardButton.setCircleBackgroundColor(theme.keyBackgroundColor)
-            hideKeyboardButton.contentDescription = ctx.getString(R.string.start_voice_input)
+            hideKeyboardButton.contentDescription = voiceResources.getString(R.string.start_voice_input)
         } else {
             hideKeyboardButton.setIcon(R.drawable.ic_baseline_arrow_drop_down_24)
             hideKeyboardButton.setIconTintColor(theme.altKeyTextColor)
@@ -230,9 +236,7 @@ class IdleUi(
 
     fun setHideKeyboardButtonVisible(visible: Boolean) {
         hideKeyboardButton.visibility = if (visible) View.VISIBLE else View.INVISIBLE
-        voiceSeparator.visibility = if (visible && hideKeyboardButton.contentDescription ==
-            ctx.getString(R.string.start_voice_input)
-        ) View.VISIBLE else View.INVISIBLE
+        voiceSeparator.visibility = if (visible && showingVoiceButton) View.VISIBLE else View.INVISIBLE
     }
 
     fun setVoiceInputActive(active: Boolean) {
@@ -241,7 +245,7 @@ class IdleUi(
         hideKeyboardButton.setCircleBackgroundColor(
             if (active) theme.genericActiveBackgroundColor else theme.keyBackgroundColor
         )
-        hideKeyboardButton.contentDescription = ctx.getString(
+        hideKeyboardButton.contentDescription = voiceResources.getString(
             if (active) R.string.stop_voice_input else R.string.start_voice_input
         )
     }

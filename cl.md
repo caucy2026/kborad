@@ -1,3 +1,33 @@
+## 2026-12-15 - ETOE 1.4.15（304）十二语种设置与听写内测包
+
+- 本版包含下方 R9、R10 的设置及语音改动。设置页随应用或系统语言显示，未匹配时回退英文。听写语种和提示跟随当前键盘，旧版注音仍使用繁体中文。详见[语音提示与语种映射](iflytek_asr_interface_doc.md#etoe-voice-ui)。
+- `KeyView.kt` 已恢复原有的固定 `Enter` 键帽文字，回车动作、图标和桌面按钮的本地化无障碍说明保持原样。语音授权仅用于受控内测包，授权文件、签名材料及 APK 均不入库。
+- `gradle.properties` 与 `Versions.kt` 同步升版，沿用按 ABI 计算版本码的规则。重新构建后通过清单、DEX、签名和对齐校验，详见[打包记录](fcitx5-android-port-plan.md#etoe-1415-304)。本次仅打包，未安装到 PAD 或重新开展实机测试。
+
+## 2026-12-15 - ETOE 1.4.14（303）R10 内测，语言切换与语音提示
+
+- 原生配置项在引擎初始化时翻译，同名 gettext 域在进程内只注册一次。现在仅在实际界面语言变化时刷新运行中的引擎，保留客户端连接，等待新语言就绪再取配置。引擎未运行时沿用下次启动流程。涉及 `FcitxApplication.kt`、`Locales.kt`、`FcitxDaemon.kt`、`Fcitx.kt`、`app/src/main/cpp/native-lib.cpp` 和同目录的 `CMakeLists.txt`。
+- `KawaiiBarComponent.kt` 保留已分类的语音错误，对其他异常仅显示当前键盘语言的通用提示。12 份 `values*/strings.xml` 移除通用提示的 SDK 原文占位符。桌面和极简模式的麦克风在状态回调、布局与网络刷新时统一设置图标颜色和无障碍描述。
+- 在 `fcitx5-android/` 运行 `gradlew.bat :app:compileDebugKotlin :app:testDebugUnitTest --offline --console=plain`，31 组 111 项通过，无失败、错误或跳过。[R10 构建与安装记录](fcitx5-android-port-plan.md#etoe-r10-20261215)包含签名和产物信息。
+- Android 12 ETOE AI DOCK 覆盖 R9 后，在同一应用进程中打开拼音高级设置，系统语言由英文改为日文再改回英文，标签随之更新，可见选项值保持一致。英文桌面键盘无障碍节点依次显示 “Start voice input”、“Stop voice input”、“Start voice input”。测试期间过滤日志未发现崩溃、权限、网络策略或引擎启停异常。已恢复系统语言顺序，保留默认输入法并卸载临时接收器。
+- 结论限于受控内测。本轮未强制触发录音中布局或网络刷新、带会话号的 SDK 异常，也未复测全部语种听写。西班牙语桌面键盘的无障碍状态未完成实机复核。R9 已记录的其他插件词条缺译仍存在。
+
+## 2026-12-14 - ETOE 1.4.14（303）R9 内测，十二种语言的设置与语音输入
+
+### 语言规则和修复
+
+- 设置页面优先使用应用或系统匹配的语言，无匹配时显示英文。语言名称保留自称，切换键盘不改系统语言、现有启用顺序和用户配置。听写语种与提示跟随当前键盘，普通、悬浮和桌面键盘共用映射与会话。
+- `app/build.gradle.kts`、`AndroidManifest.xml`、`res/xml/locales_config.xml`、`Locales.kt` 和 `values*/strings.xml` 补齐资源与英文回退。修正 `KeyView.kt`、`DesktopNavigationHideBridge.kt` 和 `ListFragment.kt` 中的固定文字。`PreferenceScreenFactory.kt` 对当前版本不支持的设置显示本地化说明，不再显示内部类型名。
+- 内置日语、韩语、注音引擎原先没有绑定应用的翻译目录，拼音等上游词表也存在缺译。`native-lib.cpp` 在引擎启动前注册目录，读取设置说明和枚举标签时通过 `cpp/po/` 补译，配置值、枚举标识和快捷键不变。保留 JNI 原串直到翻译结果复制完成。`CMakeLists.txt` 跟踪 `LINGUAS`，避免增量构建漏装语言包。
+- `VoiceInputLanguage.kt` 根据输入法及地区选择 12 种听写参数，旧版注音单独识别。`KawaiiBarComponent.kt` 和 `IdleUi.kt` 使用对应语言资源，修正滑动取消、系统取消和听写图标刷新。`MsftSession.kt` 记录启动地区码，用于核对输入法与会话，不记录听写正文。
+
+### 验收与限制
+
+- Windows 在 `fcitx5-android/` 执行 `gradlew.bat :app:compileDebugKotlin :app:testDebugUnitTest --offline --console=plain`，31 组共 111 项通过，失败、错误、跳过均为 0。Release 构建、签名、对齐和装机哈希通过，详见[构建记录](fcitx5-android-port-plan.md#etoe-r9-20261214)。
+- 459 条可翻译 Android 资源中，R9 实际保留 435 条，每条都有 12 种语言资源。另核对通用输入法 11 项、拼音 73 项、韩语 13 项、注音 33 项、日语 119 项，共 249 条记录。拼音的 `Manage Custom Phrase` 记录了两次，按引擎和英文原文去重后共 248 项。另有 60 项为方案名、按键或拼音映射。其他原生词表还有 893 条插件、桌面与诊断等词条，部分语种缺译，未确认每条都能从本机进入。
+- 日语系统 ETOE AI DOCK 上覆盖升级后复查首页、输入语言、键盘设置、主题、隐私、关于及五类引擎设置，阿拉伯语名称与其他语言起始边对齐。R9 普通键盘的 12 组听写地区码与提示截图匹配。独立编辑器收到 11 种语言的最终提交，意大利语第三次回放成功。用户此前真人日语通过，R9 扬声器日语样音未检出语音。英语滑动取消后预编辑撤回，未提交。过滤日志未见崩溃、权限或网络策略异常。
+- 仅验证链路和代表性界面。尚未逐语种逐页检查、由母语使用者校对、评估识别准确率或模拟无缓存首次授权、拒绝录音权限和断网。全量 lint 未重跑。内置授权配置的签名包仅供受控设备测试。
+
 ## 2026-12-12 - ETOE 1.4.14（303）三种键盘共用七张键位表，支持十二种语言
 
 ### 键位与升级兼容

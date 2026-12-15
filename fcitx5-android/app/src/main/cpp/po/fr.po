@@ -1,0 +1,107 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: fcitx5-android\n"
+"Language: fr\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Android Frontend"
+msgstr "Interface Android"
+
+msgid "Android Keyboard"
+msgstr "Clavier Android"
+
+msgid "Word hint"
+msgstr "Suggestions de mots"
+
+msgid "Enable word hint"
+msgstr "Activer les suggestions de mots"
+
+msgid "Enable word hint when using physical keyboard"
+msgstr "Suggérer des mots avec un clavier physique"
+
+msgid "Disable word hint based on editor attributes"
+msgstr "Désactiver les suggestions selon les attributs du champ"
+
+msgid "Word hint page size"
+msgstr "Suggestions par page"
+
+msgid "Choose key modifier"
+msgstr "Touche de modification pour choisir un mot"
+
+msgid "Insert space between words"
+msgstr "Insérer une espace entre les mots"
+
+msgid "Android Toast & Notification"
+msgstr "Messages et notifications Android"
+
+msgid "Hidden Notifications"
+msgstr "Notifications masquées"
+
+# 内置输入法的设置标签，仅在引擎缺译时使用。
+msgid "Match Letter in lower case"
+msgstr "Comparer les lettres en minuscules"
+
+msgid "Keep the current typed text for next input prediction"
+msgstr "Conserver le texte pour prédire la prochaine saisie"
+
+msgid "Keep the current typed text for future prediction."
+msgstr "Conserver le texte saisi pour les prédictions ultérieures."
+
+msgid "N-th key in the option will select the N-th character in the current candidate."
+msgstr "La touche de rang n sélectionne le caractère de même rang dans la proposition."
+
+msgid "Choose Last Character from Phrase"
+msgstr "Choisir le dernier caractère de la phrase"
+
+msgid "Combine Non Choseong"
+msgstr "Combiner aussi les lettres autres que les consonnes initiales"
+
+msgid "Corner bracket and Middle Dot"
+msgstr "Crochets japonais et point médian"
+
+msgid "Corner bracket and wide slash"
+msgstr "Crochets japonais et barre oblique pleine chasse"
+
+msgid "Follow mode"
+msgstr "Suivre le mode actuel"
+
+msgid "Number of convert key presses to Show Candidate"
+msgstr "Nombre de pressions sur la touche de conversion pour afficher les propositions"
+
+msgid "Insert a blank with a blank key"
+msgstr "Insérer une espace avec la barre d’espace"
+
+msgid "Ten key type"
+msgstr "Type de pavé numérique"
+
+msgid "Move caret first"
+msgstr "Placer le curseur au début"
+
+msgid "Move caret last"
+msgstr "Placer le curseur à la fin"
+
+msgid "Move caret forward"
+msgstr "Avancer le curseur"
+
+msgid "Move caret backward"
+msgstr "Reculer le curseur"
+
+msgid "Left thumb key"
+msgstr "Touche du pouce gauche"
+
+msgid "Right thumb key"
+msgstr "Touche du pouce droit"
+
+msgid "Colemak Keyboard"
+msgstr "Clavier Colemak"
+
+msgid "Configure Cloud Pinyin"
+msgstr "Configurer le pinyin dans le cloud"
+
+msgid "Quick Phrase"
+msgstr "Expressions rapides"
+
+msgid "Nicola time"
+msgstr "Délai Nicola"

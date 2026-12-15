@@ -30,10 +30,10 @@ msgid "Enable word hint"
 msgstr "単語ヒントを有効にする"
 
 msgid "Enable word hint when using physical keyboard"
-msgstr ""
+msgstr "物理キーボードの使用時に単語候補を表示"
 
 msgid "Disable word hint based on editor attributes"
-msgstr ""
+msgstr "入力欄の属性に応じて単語候補を無効にする"
 
 msgid "Word hint page size"
 msgstr "単語ヒントのページサイズ"
@@ -49,3 +49,238 @@ msgstr "Android トーストと通知"
 
 msgid "Hidden Notifications"
 msgstr "通知を非表示にする"
+
+# 内置输入法的设置标签，仅在引擎缺译时使用。
+msgid "Clear"
+msgstr "クリア"
+
+msgid "Commit current preedit"
+msgstr "編集中の文字列を確定"
+
+msgid "Commit default selection"
+msgstr "既定の候補を確定"
+
+msgid "Custom"
+msgstr "カスタム"
+
+msgid "Do not show"
+msgstr "表示しない"
+
+msgid "Composing pinyin"
+msgstr "入力中のピンイン"
+
+msgid "Commit preview"
+msgstr "確定文字列のプレビュー"
+
+msgid "Only Clear candidates"
+msgstr "候補のみクリア"
+
+msgid "Clear candidates & backspace"
+msgstr "候補を消して1文字削除"
+
+msgid "Backspace when not using on-screen keyboard"
+msgstr "画面キーボード以外では1文字削除"
+
+msgid "None"
+msgstr "なし"
+
+msgid "Common Typo"
+msgstr "よくある入力ミス"
+
+msgid "Match Letter in lower case"
+msgstr "小文字に変換して照合"
+
+msgid "Inner Segment (xian -> xi'an)"
+msgstr "音節を分割 (xian → xi'an)"
+
+msgid "Inner Segment for Short Pinyin (qie -> qi'e)"
+msgstr "短い音節を分割 (qie → qi'e)"
+
+msgid "Match partial finals (e -> en, eng, ei)"
+msgstr "韻母の部分一致 (e → en, eng, ei)"
+
+msgid "Match partial shuangpin if input length is longer than 4"
+msgstr "入力が4文字を超えたら双拼の部分一致を許可"
+
+msgid "Correction Layout"
+msgstr "補正用の配列"
+
+msgid "Shuangpin Profile"
+msgstr "双拼の配列"
+
+msgid "Show current shuangpin mode"
+msgstr "現在の双拼モードを表示"
+
+msgid "Candidates Per Page"
+msgstr "1ページの候補数"
+
+msgid "Show English Candidates"
+msgstr "英語の候補を表示"
+
+msgid "Show symbol candidates"
+msgstr "記号の候補を表示"
+
+msgid "Show Chaizi candidates"
+msgstr "漢字の構成要素から候補を表示"
+
+msgid "Enable more Characters after Unicode CJK Extension B"
+msgstr "Unicode CJK 拡張Bより後の文字も使用"
+
+msgid "Show stroke candidates when typing with h(一), s(丨), p(丿), n(㇏), z(𠃍)"
+msgstr "h(一)、s(丨)、p(丿)、n(㇏)、z(𠃍) で筆画候補を表示"
+
+msgid "Enable Cloud Pinyin"
+msgstr "クラウドピンインを有効にする"
+
+msgid "Configure Cloud Pinyin"
+msgstr "クラウドピンインの設定"
+
+msgid "Cloud Pinyin Candidate Order"
+msgstr "クラウド候補の表示順"
+
+msgid "Show animation when Cloud Pinyin is loading"
+msgstr "クラウド候補の読み込み中にアニメーションを表示"
+
+msgid "Always show Cloud Pinyin place holder"
+msgstr "クラウド候補の表示枠を常に確保"
+
+msgid "Preedit Mode"
+msgstr "未確定文字列の表示方法"
+
+msgid "Fix embedded preedit cursor at the beginning of the preedit"
+msgstr "インライン入力のカーソルを先頭に固定"
+
+msgid "Show complete pinyin in preedit"
+msgstr "入力中のピンインをすべて表示"
+
+msgid "Enable Prediction"
+msgstr "予測入力を有効にする"
+
+msgid "Keep the current typed text for next input prediction"
+msgstr "次の入力予測に現在の文字列を使う"
+
+msgid "Keep the current typed text for future prediction."
+msgstr "今後の予測に使用するため入力した文字列を保持します。"
+
+msgid "Number of Predictions"
+msgstr "予測候補数"
+
+msgid "Backspace behavior on prediction"
+msgstr "予測中のバックスペースの動作"
+
+msgid "Action when switching input method"
+msgstr "入力方法を切り替えたときの動作"
+
+msgid "Forget word"
+msgstr "単語の学習を取り消す"
+
+msgid "Previous Candidate"
+msgstr "前の候補"
+
+msgid "Next Candidate"
+msgstr "次の候補"
+
+msgid "Select Current Candidate"
+msgstr "現在の候補を選択"
+
+msgid "Commit Raw Input"
+msgstr "変換せずに確定"
+
+msgid "Select Second Candidate"
+msgstr "2番目の候補を選択"
+
+msgid "Select Third Candidate"
+msgstr "3番目の候補を選択"
+
+msgid "Use Keypad as Selection key"
+msgstr "テンキーで候補を選択"
+
+msgid "Choose Character from Phrase"
+msgstr "語句から文字を選択"
+
+msgid "N-th key in the option will select the N-th character in the current candidate."
+msgstr "指定したキーの順番に対応する文字を現在の候補から選びます。"
+
+msgid "Choose Last Character from Phrase"
+msgstr "語句の最後の文字を選択"
+
+msgid "Use BackSpace to cancel the selection"
+msgstr "バックスペースで選択を解除"
+
+msgid "Filter by stroke"
+msgstr "筆画で絞り込む"
+
+msgid "Number of Sentences"
+msgstr "文の候補数"
+
+msgid "Number of Phrase Candidates"
+msgstr "語句の候補数"
+
+msgid "Set to 0 will show all candidates."
+msgstr "0にするとすべての候補を表示します。"
+
+msgid "Prompt long word length when input length over (0 for disable)"
+msgstr "入力が指定文字数を超えたら長い単語の文字数を表示 (0で無効)"
+
+msgid "Manage Dictionaries"
+msgstr "辞書を管理"
+
+msgid "Manage Custom Phrase"
+msgstr "ユーザー定義の語句を管理"
+
+msgid "Configure Simplified/Traditional Chinese Conversion"
+msgstr "簡体字と繁体字の変換設定"
+
+msgid "Key to trigger quickphrase"
+msgstr "定型文を呼び出すキー"
+
+msgid "Use V to trigger quickphrase"
+msgstr "V で定型文を呼び出す"
+
+msgid "Quick Phrase"
+msgstr "定型文"
+
+msgid "Regular expression to trigger quick phrase"
+msgstr "定型文を呼び出す正規表現"
+
+msgid "Enter quickphrase mode when current input matches any regular expression from the list."
+msgstr "入力が一覧のいずれかの正規表現に一致すると定型文モードに入ります。"
+
+msgid "Fuzzy Pinyin"
+msgstr "あいまいピンイン"
+
+msgid "Combine on Double Stroke"
+msgstr "2回押して結合"
+
+msgid "Combine Non Choseong"
+msgstr "初声以外も結合"
+
+msgid "Select candidate with arrow key"
+msgstr "矢印キーで候補を選択"
+
+msgid "Enable easy symbol"
+msgstr "記号の簡易入力を有効にする"
+
+msgid "THL PinYin Keyboard"
+msgstr "THL PinYin キーボード"
+
+msgid "MPS2 PinYin Keyboard"
+msgstr "MPS2 PinYin キーボード"
+
+msgid "Colemak Keyboard"
+msgstr "Colemak キーボード"
+
+msgid "Colemak-DH ANSI Keyboard"
+msgstr "Colemak-DH ANSI キーボード"
+
+msgid "Colemak-DH Orth Keyboard"
+msgstr "Colemak-DH Orth キーボード"
+
+msgid "Key"
+msgstr "キー"
+
+msgid "Order"
+msgstr "順序"
+
+msgid "Phrase"
+msgstr "語句"

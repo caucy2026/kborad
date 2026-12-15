@@ -48,6 +48,8 @@ target_include_directories(pinyin-customphrase INTERFACE "${CHINESE_ADDONS_PINYI
 target_link_libraries(pinyin-customphrase PRIVATE Fcitx5::Utils LibIME::Core)
 
 add_library(native-lib SHARED native-lib.cpp androidaddonloader/androidaddonloader.cpp)
+# 使用 Fcitx5::Utils 已导出的翻译接口，避免静态链接第二份缓存。
+target_include_directories(native-lib PRIVATE "${PREBUILT_DIR}/libintl-lite/${ANDROID_ABI}/include")
 target_link_libraries(native-lib
         log
         libuv::uv_a

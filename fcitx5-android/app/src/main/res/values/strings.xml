@@ -88,7 +88,7 @@
     <string name="github_repo">GitHub repository</string>
     <string name="expanded_candidate_grid_span_count">Number of expanded candidate spans in grid style</string>
     <string name="no_config_options">No configuration options available</string>
-    <string name="unimplemented_type">⛔ Unimplemented type</string>
+    <string name="unimplemented_type">This setting is unavailable in this version.</string>
     <string name="select">Select</string>
     <string name="text_editing">Text Editing</string>
     <string name="instruction_enable_clipboard_listening">To use clipboard management, please enable clipboard listening in settings</string>
@@ -351,10 +351,10 @@
     <string name="stop_voice_input">Stop voice input</string>
     <string name="voice_input_released_before_ready">Speech connection is not ready. Hold again and wait for Listening before speaking.</string>
     <string name="voice_input_no_speech">No speech recognized. Hold to try again.</string>
-    <string name="voice_input_error">Speech recognition failed: %1$s</string>
-    <string name="voice_input_connecting">Connecting to speech service, please keep holding…</string>
-    <string name="voice_input_listening">Listening, please continue…</string>
-    <string name="voice_input_calibrating">Calibrating…</string>
+    <string name="voice_input_error">Speech recognition failed</string>
+    <string name="voice_input_connecting">Connecting… Keep holding.</string>
+    <string name="voice_input_listening">Listening… Speak now.</string>
+    <string name="voice_input_calibrating">Processing speech…</string>
     <string name="voice_input_hold_to_talk">Hold the microphone to speak; release to finish</string>
     <string name="voice_input_permission_required">Microphone permission is required. Please grant it and try again.</string>
     <string name="voice_input_error_network_policy">System security policy blocked the speech connection. Check network configuration.</string>
@@ -460,4 +460,5 @@
     <string name="desktop_shortcut_placeholder">Shortcut</string>
     <string name="voice_overseas_not_configured">Production voice authorization is not configured on this device.</string>
     <string name="voice_overseas_missing_mac">The device Wi-Fi address is unavailable for voice authorization.</string>
+    <string name="integer_hint">Integer</string>
 </resources>

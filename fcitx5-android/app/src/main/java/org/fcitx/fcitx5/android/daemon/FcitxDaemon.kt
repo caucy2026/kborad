@@ -11,17 +11,21 @@ import android.os.Handler
 import android.os.Looper
 import androidx.core.app.NotificationCompat
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withContext
 import org.fcitx.fcitx5.android.FcitxApplication
 import org.fcitx.fcitx5.android.R
 import org.fcitx.fcitx5.android.core.Fcitx
 import org.fcitx.fcitx5.android.core.FcitxAPI
 import org.fcitx.fcitx5.android.core.FcitxLifecycle
+import org.fcitx.fcitx5.android.core.launchWhenReady
 import org.fcitx.fcitx5.android.core.lifeCycleScope
 import org.fcitx.fcitx5.android.core.whenReady
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon.connect
 import org.fcitx.fcitx5.android.daemon.FcitxDaemon.disconnect
+import org.fcitx.fcitx5.android.utils.Locales
 import org.fcitx.fcitx5.android.utils.appContext
 import org.fcitx.fcitx5.android.utils.notificationManager
 import timber.log.Timber
@@ -46,7 +50,8 @@ object FcitxDaemon {
     class DisconnectedException(name: String) :
         IllegalStateException("$name is disconnected")
 
-    private val realFcitx by lazy { Fcitx(appContext) }
+    private val instance = lazy { Fcitx(appContext) }
+    private val realFcitx by instance
 
     // don't leak fcitx instance
     private val fcitxImpl by lazy { object : FcitxAPI by realFcitx {} }
@@ -70,11 +75,13 @@ object FcitxDaemon {
 
             override suspend fun <T> runOnReady(block: suspend FcitxAPI.() -> T): T {
                 ensureConnected()
-                return realFcitx.lifecycle.whenReady {
-                    // A client can be retired while whenReady() is suspended.
+                // 切换语言时旧引擎可能刚好启动完成，等新语言就绪再读取配置。
+                while (realFcitx.lifecycle.whenReady { realFcitx.activeLocale != Locales.fcitxLocale }) {
                     ensureConnected()
-                    block(fcitxImpl)
+                    withContext(Dispatchers.Main.immediate) { onLocaleChanged() }
                 }
+                ensureConnected()
+                return block(fcitxImpl)
             }
 
             override fun runIfReady(block: suspend FcitxAPI.() -> Unit) {
@@ -144,6 +151,25 @@ object FcitxDaemon {
         if (clients.isEmpty()) {
             mainHandler.removeCallbacks(stopIfUnused)
             mainHandler.postDelayed(stopIfUnused, DISCONNECT_GRACE_PERIOD_MS)
+        }
+    }
+
+    fun onLocaleChanged(): Unit = lock.withLock {
+        if (!instance.isInitialized()) return
+        when (realFcitx.lifecycle.currentState) {
+            FcitxLifecycle.State.STARTING -> {
+                // 启动回调运行在引擎线程，不能在那里同步等待自身退出。
+                realFcitx.lifecycle.launchWhenReady {
+                    mainHandler.post { onLocaleChanged() }
+                }
+            }
+            FcitxLifecycle.State.READY -> {
+                if (realFcitx.activeLocale == Locales.fcitxLocale) return
+                // 原生配置项在构造时翻译，保留连接并重新创建引擎。
+                realFcitx.stop()
+                if (clients.isNotEmpty()) realFcitx.start()
+            }
+            else -> Unit
         }
     }
 

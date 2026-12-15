@@ -7,6 +7,8 @@ import android.graphics.Color
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.content.res.Resources
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -93,6 +95,7 @@ import splitties.views.backgroundColor
 import splitties.views.dsl.core.add
 import splitties.views.dsl.core.lParams
 import splitties.views.dsl.core.matchParent
+import java.util.Locale
 import java.util.concurrent.Executor
 import timber.log.Timber
 import kotlin.coroutines.resume
@@ -127,7 +130,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     private var clipboardTimeoutJob: Job? = null
     private var voiceCommitJob: Job? = null
     private var voiceStartJob: Job? = null
-    private var voiceIme: InputMethodEntry? = null
+    private var voiceImeName: String? = null
+    private var voiceLanguage: VoiceInputLanguage? = null
+    private var keyboardVoiceResources: Resources? = null
+    private val voiceResources get() = keyboardVoiceResources ?: context.resources
     private var lastVoicePermissionPromptAt = 0L
     private var voiceNetworkCallbackRegistered = false
     private var disposed = false
@@ -303,7 +309,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             swipeEnabled = false
             onGestureListener = null
         }
-        idleUi.setHideKeyboardIsVoiceInput(useVoiceInput)
+        idleUi.setHideKeyboardIsVoiceInput(useVoiceInput, voiceResources)
         idleUi.hideKeyboardButton.apply {
             setOnClickListener(if (useVoiceInput) null else hideKeyboardCallback)
             swipeEnabled = true
@@ -315,7 +321,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         }
         idleUi.setVoiceInputAvailable(!useVoiceInput || isNetworkAvailableForVoice())
         idleUi.setHideKeyboardButtonVisible(!(desktopKeyboardMode && useVoiceInput))
-        updateDesktopVoiceButton(useVoiceInput)
+        val active = useVoiceInput && asrClientDelegate.isInitialized() &&
+            asrClient.state != IflytekAsrClient.State.Idle
+        if (active) idleUi.setVoiceInputActive(true)
+        updateDesktopVoiceButton(useVoiceInput, active)
     }
 
     fun setDesktopVoiceButton(button: ToolButton?) {
@@ -386,7 +395,22 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         updateHideKeyboardButton()
     }
 
-    private fun updateDesktopVoiceButton(useVoiceInput: Boolean) {
+    // 录音回调、布局和网络刷新共用同一状态，避免图标和无障碍描述不一致。
+    private fun ToolButton.updateDesktopVoiceState(active: Boolean) {
+        contentDescription = voiceResources.getString(
+            if (active) R.string.stop_voice_input else R.string.start_voice_input
+        )
+        setIconTintColor(
+            when {
+                active -> DESKTOP_VOICE_ACTIVE_ICON_COLOR
+                minimalKeyboardMode -> theme.altKeyTextColor
+                isEnabled -> Color.WHITE
+                else -> DESKTOP_VOICE_DISABLED_COLOR
+            }
+        )
+    }
+
+    private fun updateDesktopVoiceButton(useVoiceInput: Boolean, active: Boolean) {
         desktopVoiceButton?.apply {
             val externalVoiceMode = desktopKeyboardMode || minimalKeyboardMode
             visibility = if (externalVoiceMode && useVoiceInput) View.VISIBLE else View.GONE
@@ -413,14 +437,10 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             physicalReleaseSoundEnabled = false
             physicalPressVisualEnabled = false
             gestureHapticEnabled = false
-            contentDescription = context.getString(R.string.start_voice_input)
             isEnabled = isNetworkAvailableForVoice()
             isClickable = true
             alpha = if (isEnabled) 1f else 0.38f
-            setIconTintColor(
-                if (minimalKeyboardMode) theme.altKeyTextColor
-                else if (isEnabled) Color.WHITE else DESKTOP_VOICE_DISABLED_COLOR
-            )
+            updateDesktopVoiceState(active)
             swipeEnabled = true
             setOnTouchListener(null)
             onGestureListener = if (minimalKeyboardMode) voiceInputGestureCallback
@@ -432,11 +452,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     }
                     CustomGestureView.GestureType.Up -> {
                         view.parent.requestDisallowInterceptTouchEvent(false)
-                        setIconTintColor(
-                            if (asrClient.state != IflytekAsrClient.State.Idle)
-                                DESKTOP_VOICE_ACTIVE_ICON_COLOR
-                            else if (minimalKeyboardMode) theme.altKeyTextColor else Color.WHITE
-                        )
+                        updateDesktopVoiceState(asrClient.state != IflytekAsrClient.State.Idle)
                     }
                     CustomGestureView.GestureType.Move -> {}
                 }
@@ -519,27 +535,17 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
             context.applicationContext,
             onStateChanged = { state ->
                 if (disposed) return@IflytekAsrClient
-                InputFeedbacks.setPhysicalKeyboardSoundSuppressed(
-                    desktopKeyboardMode && state != IflytekAsrClient.State.Idle
-                )
-                idleUi.setVoiceInputActive(state != IflytekAsrClient.State.Idle)
-                desktopVoiceButton?.let { button ->
-                    button.setIconTintColor(
-                        if (state != IflytekAsrClient.State.Idle) DESKTOP_VOICE_ACTIVE_ICON_COLOR
-                        else if (minimalKeyboardMode) theme.altKeyTextColor else Color.WHITE
-                    )
-                    button.contentDescription = context.getString(
-                        if (state != IflytekAsrClient.State.Idle) R.string.stop_voice_input
-                        else R.string.start_voice_input
-                    )
-                }
+                val active = state != IflytekAsrClient.State.Idle
+                InputFeedbacks.setPhysicalKeyboardSoundSuppressed(desktopKeyboardMode && active)
+                idleUi.setVoiceInputActive(active)
+                desktopVoiceButton?.updateDesktopVoiceState(active)
                 when (state) {
                     IflytekAsrClient.State.Starting ->
-                        showVoiceFeedback(context.getString(R.string.voice_input_connecting))
+                        showVoiceFeedback(voiceResources.getString(R.string.voice_input_connecting))
                     IflytekAsrClient.State.Listening ->
-                        showVoiceFeedback(context.getString(R.string.voice_input_listening))
+                        showVoiceFeedback(voiceResources.getString(R.string.voice_input_listening))
                     IflytekAsrClient.State.Finishing ->
-                        showVoiceFeedback(context.getString(R.string.voice_input_calibrating))
+                        showVoiceFeedback(voiceResources.getString(R.string.voice_input_calibrating))
                     // Final/error/cancel callbacks own transcript cleanup. Hiding here races the
                     // final callback because IflytekAsrClient publishes Idle immediately before
                     // posting its corrected final text to the main thread.
@@ -637,19 +643,31 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     private var voicePressActive = false
+    private var voiceDownX = 0f
+    private var voiceDownY = 0f
 
     private val voiceInputGestureCallback = CustomGestureView.OnGestureListener { _, event ->
         Timber.i(
             "iFlytek ASR gesture=${event.type} active=$voicePressActive state=${asrClient.state}"
         )
+        // totalX、totalY 是滑动步数。用按下位置和当前触点判断位移，松手和系统取消也要检查。
+        if (voicePressActive && event.type != CustomGestureView.GestureType.Down &&
+            (event.cancelled || abs(event.x - voiceDownX) > context.dp(VOICE_CANCEL_MOVE_THRESHOLD) ||
+                abs(event.y - voiceDownY) > context.dp(VOICE_CANCEL_MOVE_THRESHOLD))
+        ) {
+            cancelActiveVoice()
+            return@OnGestureListener true
+        }
         when (event.type) {
             CustomGestureView.GestureType.Down -> {
+                voiceDownX = event.x
+                voiceDownY = event.y
                 if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO) !=
                     PackageManager.PERMISSION_GRANTED
                 ) {
                     Toast.makeText(
                         context,
-                        context.getString(R.string.voice_input_permission_required),
+                        voiceResources.getString(R.string.voice_input_permission_required),
                         Toast.LENGTH_SHORT
                     ).show()
                     val now = SystemClock.elapsedRealtime()
@@ -664,7 +682,7 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     if (!isNetworkAvailableForVoice()) {
                         Toast.makeText(
                             context,
-                            context.getString(R.string.voice_input_network_unavailable),
+                            voiceResources.getString(R.string.voice_input_network_unavailable),
                             Toast.LENGTH_SHORT
                         ).show()
                         return@OnGestureListener true
@@ -679,15 +697,12 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                     // A new press supersedes an uncommitted preview from the previous session,
                     // but does not disturb the editor until the hold threshold is actually met.
                     cancelVoiceEditorPreview()
-                    showVoiceFeedback(
-                        context.getString(R.string.voice_input_connecting)
-                    )
+                    showVoiceFeedback(voiceResources.getString(R.string.voice_input_connecting))
                     voicePressActive = true
                     voiceStartJob = service.lifecycleScope.launch {
                         delay(VOICE_HOLD_START_DELAY_MS)
                         if (voicePressActive) {
-                            // 在开麦时读取当前输入法，整段听写使用同一语种。
-                            val language = voiceIme?.let { VoiceInputLanguage.fromKeyboard(it.languageCode) }
+                            val language = voiceLanguage
                             if (language == null) {
                                 voicePressActive = false
                                 hideVoiceFeedback()
@@ -718,31 +733,19 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
                             hideVoiceFeedback()
                             Toast.makeText(
                                 context,
-                                context.getString(R.string.voice_input_released_before_ready),
+                                voiceResources.getString(R.string.voice_input_released_before_ready),
                                 Toast.LENGTH_LONG
                             ).show()
                         }
                         IflytekAsrClient.State.Listening,
                         IflytekAsrClient.State.Finishing -> {
-                            showVoiceFeedback(context.getString(R.string.voice_input_calibrating))
+                            showVoiceFeedback(voiceResources.getString(R.string.voice_input_calibrating))
                             asrClient.stop()
                         }
                     }
                 }
             }
-            CustomGestureView.GestureType.Move -> {
-                if (voicePressActive &&
-                    (abs(event.totalX) > VOICE_CANCEL_MOVE_THRESHOLD ||
-                        abs(event.totalY) > VOICE_CANCEL_MOVE_THRESHOLD)
-                ) {
-                    voicePressActive = false
-                    voiceStartJob?.cancel()
-                    voiceStartJob = null
-                    asrClient.cancel()
-                    cancelVoiceEditorPreview()
-                    hideVoiceFeedback()
-                }
-            }
+            CustomGestureView.GestureType.Move -> Unit
         }
         true
     }
@@ -751,23 +754,24 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
         val lower = message.lowercase()
         return when {
             lower.contains("asr provisioning not configured") ->
-                context.getString(R.string.voice_overseas_not_configured)
+                voiceResources.getString(R.string.voice_overseas_not_configured)
             lower.contains("asr device mac unavailable") ->
-                context.getString(R.string.voice_overseas_missing_mac)
+                voiceResources.getString(R.string.voice_overseas_missing_mac)
             lower == "no speech detected" ->
-                context.getString(R.string.voice_input_no_speech)
+                voiceResources.getString(R.string.voice_input_no_speech)
             lower.contains("cleartext") || lower.contains("network security policy") ->
-                context.getString(R.string.voice_input_error_network_policy)
+                voiceResources.getString(R.string.voice_input_error_network_policy)
             lower.contains("eai_nodata") || lower.contains("failed to connect") ||
                 lower.contains("unable to resolve host") || lower.contains("timeout") ->
-                context.getString(R.string.voice_input_network_unavailable)
+                voiceResources.getString(R.string.voice_input_network_unavailable)
             lower.contains("internet") && lower.contains("permission") ->
-                context.getString(R.string.voice_input_error_internet_permission)
+                voiceResources.getString(R.string.voice_input_error_internet_permission)
             lower.contains("iflytek_params") ->
-                context.getString(R.string.voice_input_error_missing_params)
+                voiceResources.getString(R.string.voice_input_error_missing_params)
             lower.contains("microphone") || lower.contains("audio") ->
-                context.getString(R.string.voice_input_error_microphone)
-            else -> context.getString(R.string.voice_input_error, message)
+                voiceResources.getString(R.string.voice_input_error_microphone)
+            // 未分类的 SDK 错误可能包含会话编号，界面只显示键盘语言的通用提示。
+            else -> voiceResources.getString(R.string.voice_input_error)
         }
     }
 
@@ -1045,8 +1049,17 @@ class KawaiiBarComponent : UniqueViewComponent<KawaiiBarComponent, FrameLayout>(
     }
 
     override fun onImeUpdate(ime: InputMethodEntry) {
-        if (voiceIme?.uniqueName != ime.uniqueName) cancelActiveVoice()
-        voiceIme = ime
+        val language = VoiceInputLanguage.fromKeyboard(ime.languageCode, ime.uniqueName)
+        if (voiceImeName == ime.uniqueName && voiceLanguage == language) return
+        cancelActiveVoice()
+        voiceImeName = ime.uniqueName
+        voiceLanguage = language
+        // 提示和识别共用当前键盘语种，局部资源配置不改变整个输入法的界面语言。
+        keyboardVoiceResources = language?.let {
+            val locale = Locale.forLanguageTag(it.localeTag)
+            context.createConfigurationContext(Configuration().apply { setLocale(locale) }).resources
+        }
+        if (shouldShowVoiceInput) updateHideKeyboardButton()
     }
 
     fun cancelActiveVoice() {

@@ -43,3 +43,673 @@ msgstr ""
 
 msgid "Hidden Notifications"
 msgstr ""
+
+# 内置输入法的设置标签，仅在引擎缺译时使用。
+msgid "Clear"
+msgstr ""
+
+msgid "Commit current preedit"
+msgstr ""
+
+msgid "Commit default selection"
+msgstr ""
+
+msgid "Custom"
+msgstr ""
+
+msgid "Do not show"
+msgstr ""
+
+msgid "Composing pinyin"
+msgstr ""
+
+msgid "Commit preview"
+msgstr ""
+
+msgid "Only Clear candidates"
+msgstr ""
+
+msgid "Clear candidates & backspace"
+msgstr ""
+
+msgid "Backspace when not using on-screen keyboard"
+msgstr ""
+
+msgid "None"
+msgstr ""
+
+msgid "Common Typo"
+msgstr ""
+
+msgid "Match Letter in lower case"
+msgstr ""
+
+msgid "Inner Segment (xian -> xi'an)"
+msgstr ""
+
+msgid "Inner Segment for Short Pinyin (qie -> qi'e)"
+msgstr ""
+
+msgid "Match partial finals (e -> en, eng, ei)"
+msgstr ""
+
+msgid "Match partial shuangpin if input length is longer than 4"
+msgstr ""
+
+msgid "Correction Layout"
+msgstr ""
+
+msgid "Shuangpin Profile"
+msgstr ""
+
+msgid "Show current shuangpin mode"
+msgstr ""
+
+msgid "Candidates Per Page"
+msgstr ""
+
+msgid "Show English Candidates"
+msgstr ""
+
+msgid "Show symbol candidates"
+msgstr ""
+
+msgid "Show Chaizi candidates"
+msgstr ""
+
+msgid "Enable more Characters after Unicode CJK Extension B"
+msgstr ""
+
+msgid "Show stroke candidates when typing with h(一), s(丨), p(丿), n(㇏), z(𠃍)"
+msgstr ""
+
+msgid "Enable Cloud Pinyin"
+msgstr ""
+
+msgid "Configure Cloud Pinyin"
+msgstr ""
+
+msgid "Cloud Pinyin Candidate Order"
+msgstr ""
+
+msgid "Show animation when Cloud Pinyin is loading"
+msgstr ""
+
+msgid "Always show Cloud Pinyin place holder"
+msgstr ""
+
+msgid "Preedit Mode"
+msgstr ""
+
+msgid "Fix embedded preedit cursor at the beginning of the preedit"
+msgstr ""
+
+msgid "Show complete pinyin in preedit"
+msgstr ""
+
+msgid "Enable Prediction"
+msgstr ""
+
+msgid "Keep the current typed text for next input prediction"
+msgstr ""
+
+msgid "Keep the current typed text for future prediction."
+msgstr ""
+
+msgid "Number of Predictions"
+msgstr ""
+
+msgid "Backspace behavior on prediction"
+msgstr ""
+
+msgid "Action when switching input method"
+msgstr ""
+
+msgid "Forget word"
+msgstr ""
+
+msgid "Previous Page"
+msgstr ""
+
+msgid "Next Page"
+msgstr ""
+
+msgid "Previous Candidate"
+msgstr ""
+
+msgid "Next Candidate"
+msgstr ""
+
+msgid "Select Current Candidate"
+msgstr ""
+
+msgid "Commit Raw Input"
+msgstr ""
+
+msgid "Select Second Candidate"
+msgstr ""
+
+msgid "Select Third Candidate"
+msgstr ""
+
+msgid "Use Keypad as Selection key"
+msgstr ""
+
+msgid "Choose Character from Phrase"
+msgstr ""
+
+msgid "N-th key in the option will select the N-th character in the current candidate."
+msgstr ""
+
+msgid "Choose Last Character from Phrase"
+msgstr ""
+
+msgid "Use BackSpace to cancel the selection"
+msgstr ""
+
+msgid "Filter by stroke"
+msgstr ""
+
+msgid "Number of Sentences"
+msgstr ""
+
+msgid "Number of Phrase Candidates"
+msgstr ""
+
+msgid "Set to 0 will show all candidates."
+msgstr ""
+
+msgid "Prompt long word length when input length over (0 for disable)"
+msgstr ""
+
+msgid "Manage Dictionaries"
+msgstr ""
+
+msgid "Manage Custom Phrase"
+msgstr ""
+
+msgid "Punctuation"
+msgstr ""
+
+msgid "Configure Simplified/Traditional Chinese Conversion"
+msgstr ""
+
+msgid "Key to trigger quickphrase"
+msgstr ""
+
+msgid "Use V to trigger quickphrase"
+msgstr ""
+
+msgid "Quick Phrase"
+msgstr ""
+
+msgid "Regular expression to trigger quick phrase"
+msgstr ""
+
+msgid "Enter quickphrase mode when current input matches any regular expression from the list."
+msgstr ""
+
+msgid "Fuzzy Pinyin"
+msgstr ""
+
+msgid "Keyboard Layout"
+msgstr ""
+
+msgid "Hanja Mode Toggle Key"
+msgstr ""
+
+msgid "Prev Page"
+msgstr ""
+
+msgid "Prev Candidate"
+msgstr ""
+
+msgid "Auto Reorder"
+msgstr ""
+
+msgid "Combine on Double Stroke"
+msgstr ""
+
+msgid "Combine Non Choseong"
+msgstr ""
+
+msgid "Word Commit"
+msgstr ""
+
+msgid "Hanja Mode"
+msgstr ""
+
+msgid "Use Hanja"
+msgstr ""
+
+msgid "Use Hangul"
+msgstr ""
+
+msgid "Vertical"
+msgstr ""
+
+msgid "Horizontal"
+msgstr ""
+
+msgid "Default Keyboard"
+msgstr ""
+
+msgid "Selection Key"
+msgstr ""
+
+msgid "Select candidate with arrow key"
+msgstr ""
+
+msgid "Page Size"
+msgstr ""
+
+msgid "Candidate List Layout"
+msgstr ""
+
+msgid "Add Phrase Forward"
+msgstr ""
+
+msgid "Backward phrase choice"
+msgstr ""
+
+msgid "Automatically shift cursor"
+msgstr ""
+
+msgid "Enable easy symbol"
+msgstr ""
+
+msgid "Space as selection key"
+msgstr ""
+
+msgid "Not Set"
+msgstr ""
+
+msgid "Half Katakana"
+msgstr ""
+
+msgid "Latin"
+msgstr ""
+
+msgid "Wide Latin"
+msgstr ""
+
+msgid "Japanese"
+msgstr ""
+
+msgid "Wide bracket and wide slash"
+msgstr ""
+
+msgid "Corner bracket and Middle Dot"
+msgstr ""
+
+msgid "Corner bracket and wide slash"
+msgstr ""
+
+msgid "Wide latin"
+msgstr ""
+
+msgid "Wide latin Japanese"
+msgstr ""
+
+msgid "Multi segment"
+msgstr ""
+
+msgid "Single segment"
+msgstr ""
+
+msgid "Multi segment immediate"
+msgstr ""
+
+msgid "Single segment immediate"
+msgstr ""
+
+msgid "Follow mode"
+msgstr ""
+
+msgid "Wide"
+msgstr ""
+
+msgid "Half"
+msgstr ""
+
+msgid "Convert"
+msgstr ""
+
+msgid "Commit"
+msgstr ""
+
+msgid "Page size"
+msgstr ""
+
+msgid "Number of convert key presses to Show Candidate"
+msgstr ""
+
+msgid "Predict on input"
+msgstr ""
+
+msgid "Insert a blank with a blank key"
+msgstr ""
+
+msgid "Entering the pseudo ASCII input mode with capital letters"
+msgstr ""
+
+msgid "Use half-width characters for symbols"
+msgstr ""
+
+msgid "Use half-width characters for numbers"
+msgstr ""
+
+msgid "Initial Input mode"
+msgstr ""
+
+msgid "Typing method"
+msgstr ""
+
+msgid "Conversion mode"
+msgstr ""
+
+msgid "Period style"
+msgstr ""
+
+msgid "Symbol style"
+msgstr ""
+
+msgid "Space type"
+msgstr ""
+
+msgid "Ten key type"
+msgstr ""
+
+msgid "Behavior on a comma or a period"
+msgstr ""
+
+msgid "Learn on manual commit"
+msgstr ""
+
+msgid "Learn on auto commit"
+msgstr ""
+
+msgid "Allow split"
+msgstr ""
+
+msgid "Use direct key on predict"
+msgstr ""
+
+msgid "Show candidates label"
+msgstr ""
+
+msgid "Show input mode"
+msgstr ""
+
+msgid "Show typing method"
+msgstr ""
+
+msgid "Show conversion mode"
+msgstr ""
+
+msgid "Show period style"
+msgstr ""
+
+msgid "Show symbol style"
+msgstr ""
+
+msgid "Default"
+msgstr ""
+
+msgid "Key binding profile"
+msgstr ""
+
+msgid "Romaji Table"
+msgstr ""
+
+msgid "Kana Table"
+msgstr ""
+
+msgid "Nicola Table"
+msgstr ""
+
+msgid "Custom Key Binding"
+msgstr ""
+
+msgid "Custom Romaji Table"
+msgstr ""
+
+msgid "Custom Kana Table"
+msgstr ""
+
+msgid "Custom Nicola Table"
+msgstr ""
+
+msgid "Circle input mode"
+msgstr ""
+
+msgid "Circle kana mode"
+msgstr ""
+
+msgid "Circle latin and hiragana mode"
+msgstr ""
+
+msgid "Circle typing method"
+msgstr ""
+
+msgid "Latin mode"
+msgstr ""
+
+msgid "Wide latin mode"
+msgstr ""
+
+msgid "Hiragana mode"
+msgstr ""
+
+msgid "Katakana mode"
+msgstr ""
+
+msgid "Half Katakana mode"
+msgstr ""
+
+msgid "Cancel pseudo ascii mode"
+msgstr ""
+
+msgid "Insert space"
+msgstr ""
+
+msgid "Insert Alternative space"
+msgstr ""
+
+msgid "Insert Half Space"
+msgstr ""
+
+msgid "Insert wide space"
+msgstr ""
+
+msgid "BackSpace"
+msgstr ""
+
+msgid "Delete"
+msgstr ""
+
+msgid "Commit Reverse Learn"
+msgstr ""
+
+msgid "Predict"
+msgstr ""
+
+msgid "Cancel"
+msgstr ""
+
+msgid "Cancel all"
+msgstr ""
+
+msgid "Move caret first"
+msgstr ""
+
+msgid "Move caret last"
+msgstr ""
+
+msgid "Move caret forward"
+msgstr ""
+
+msgid "Move caret backward"
+msgstr ""
+
+msgid "Select first segment"
+msgstr ""
+
+msgid "Select last segment"
+msgstr ""
+
+msgid "Select next segment"
+msgstr ""
+
+msgid "Select prev segment"
+msgstr ""
+
+msgid "Shrink segment"
+msgstr ""
+
+msgid "Expand segment"
+msgstr ""
+
+msgid "Commit first segment"
+msgstr ""
+
+msgid "Commit selected segment"
+msgstr ""
+
+msgid "Commit first segement reverse learn"
+msgstr ""
+
+msgid "Commit selected segement reverse learn"
+msgstr ""
+
+msgid "Select first candidate"
+msgstr ""
+
+msgid "Select last candidate"
+msgstr ""
+
+msgid "Select next candidate"
+msgstr ""
+
+msgid "Select prev candidate"
+msgstr ""
+
+msgid "Candidates Page Up"
+msgstr ""
+
+msgid "Candidates Page Down"
+msgstr ""
+
+msgid "Convert char type forward"
+msgstr ""
+
+msgid "Convert char type backward"
+msgstr ""
+
+msgid "Convert To Hiragana"
+msgstr ""
+
+msgid "Convert To Katakana"
+msgstr ""
+
+msgid "Convert To Half"
+msgstr ""
+
+msgid "Convert To Half Katakana"
+msgstr ""
+
+msgid "Convert To Wide Latin"
+msgstr ""
+
+msgid "Convert To Latin"
+msgstr ""
+
+msgid "Reconvert"
+msgstr ""
+
+msgid "Dict admin"
+msgstr ""
+
+msgid "Add Word"
+msgstr ""
+
+msgid "Left thumb key"
+msgstr ""
+
+msgid "Right thumb key"
+msgstr ""
+
+msgid "Ro key for kana layout"
+msgstr ""
+
+msgid "Nicola time"
+msgstr ""
+
+msgid "Add word"
+msgstr ""
+
+msgid "General"
+msgstr ""
+
+msgid "Interface"
+msgstr ""
+
+msgid "Key Profile"
+msgstr ""
+
+msgid "Key"
+msgstr ""
+
+msgid "Command"
+msgstr ""
+
+msgid "Order"
+msgstr ""
+
+msgid "Phrase"
+msgstr ""
+
+msgid "Hsu's Keyboard"
+msgstr ""
+
+msgid "IBM Keyboard"
+msgstr ""
+
+msgid "Gin-Yieh Keyboard"
+msgstr ""
+
+msgid "ETen Keyboard"
+msgstr ""
+
+msgid "ETen26 Keyboard"
+msgstr ""
+
+msgid "Dvorak Keyboard"
+msgstr ""
+
+msgid "Dvorak Keyboard with Hsu's support"
+msgstr ""
+
+msgid "DACHEN_CP26 Keyboard"
+msgstr ""
+
+msgid "Han-Yu PinYin Keyboard"
+msgstr ""
+
+msgid "THL PinYin Keyboard"
+msgstr ""
+
+msgid "MPS2 PinYin Keyboard"
+msgstr ""
+
+msgid "Carpalx Keyboard"
+msgstr ""
+
+msgid "Colemak Keyboard"
+msgstr ""
+
+msgid "Colemak-DH ANSI Keyboard"
+msgstr ""
+
+msgid "Colemak-DH Orth Keyboard"
+msgstr ""

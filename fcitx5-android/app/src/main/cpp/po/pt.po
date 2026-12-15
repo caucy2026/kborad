@@ -1,0 +1,710 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: fcitx5-android\n"
+"Language: pt\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Android Frontend"
+msgstr "Interface do Android"
+
+msgid "Android Keyboard"
+msgstr "Teclado do Android"
+
+msgid "Word hint"
+msgstr "Sugestões de palavras"
+
+msgid "Enable word hint"
+msgstr "Ativar sugestões de palavras"
+
+msgid "Enable word hint when using physical keyboard"
+msgstr "Sugerir palavras ao usar um teclado físico"
+
+msgid "Disable word hint based on editor attributes"
+msgstr "Desativar sugestões consoante os atributos do campo"
+
+msgid "Word hint page size"
+msgstr "Sugestões por página"
+
+msgid "Choose key modifier"
+msgstr "Tecla modificadora para selecionar palavras"
+
+msgid "Insert space between words"
+msgstr "Inserir espaço entre palavras"
+
+msgid "Android Toast & Notification"
+msgstr "Mensagens e notificações do Android"
+
+msgid "Hidden Notifications"
+msgstr "Notificações ocultas"
+
+# 内置输入法的设置标签，仅在引擎缺译时使用。
+msgid "Clear"
+msgstr "Limpar"
+
+msgid "Commit current preedit"
+msgstr "Confirmar composição atual"
+
+msgid "Commit default selection"
+msgstr "Confirmar seleção predefinida"
+
+msgid "Custom"
+msgstr "Personalizado"
+
+msgid "Do not show"
+msgstr "Não mostrar"
+
+msgid "Composing pinyin"
+msgstr "Pinyin em composição"
+
+msgid "Commit preview"
+msgstr "Pré-visualizar texto a inserir"
+
+msgid "Only Clear candidates"
+msgstr "Limpar apenas sugestões"
+
+msgid "Clear candidates & backspace"
+msgstr "Limpar sugestões e apagar um carácter"
+
+msgid "Backspace when not using on-screen keyboard"
+msgstr "Apagar um carácter sem teclado no ecrã"
+
+msgid "None"
+msgstr "Nenhum"
+
+msgid "Common Typo"
+msgstr "Erros comuns"
+
+msgid "Match Letter in lower case"
+msgstr "Comparar letras em minúsculas"
+
+msgid "Inner Segment (xian -> xi'an)"
+msgstr "Dividir sílabas (xian → xi'an)"
+
+msgid "Inner Segment for Short Pinyin (qie -> qi'e)"
+msgstr "Dividir sílabas curtas (qie → qi'e)"
+
+msgid "Match partial finals (e -> en, eng, ei)"
+msgstr "Aceitar finais parciais (e → en, eng, ei)"
+
+msgid "Match partial shuangpin if input length is longer than 4"
+msgstr "Aceitar shuangpin parcial com mais de 4 caracteres"
+
+msgid "Correction Layout"
+msgstr "Esquema para correção"
+
+msgid "Shuangpin Profile"
+msgstr "Perfil de shuangpin"
+
+msgid "Show current shuangpin mode"
+msgstr "Mostrar modo de shuangpin atual"
+
+msgid "Candidates Per Page"
+msgstr "Sugestões por página"
+
+msgid "Show English Candidates"
+msgstr "Mostrar sugestões em inglês"
+
+msgid "Show symbol candidates"
+msgstr "Sugerir símbolos"
+
+msgid "Show Chaizi candidates"
+msgstr "Sugerir carateres por componentes"
+
+msgid "Enable more Characters after Unicode CJK Extension B"
+msgstr "Incluir carateres após a extensão B de CJK do Unicode"
+
+msgid "Show stroke candidates when typing with h(一), s(丨), p(丿), n(㇏), z(𠃍)"
+msgstr "Sugerir por traços com h(一), s(丨), p(丿), n(㇏), z(𠃍)"
+
+msgid "Enable Cloud Pinyin"
+msgstr "Ativar pinyin na nuvem"
+
+msgid "Configure Cloud Pinyin"
+msgstr "Configurar pinyin na nuvem"
+
+msgid "Cloud Pinyin Candidate Order"
+msgstr "Posição das sugestões da nuvem"
+
+msgid "Show animation when Cloud Pinyin is loading"
+msgstr "Mostrar animação ao carregar o pinyin na nuvem"
+
+msgid "Always show Cloud Pinyin place holder"
+msgstr "Reservar sempre espaço para pinyin na nuvem"
+
+msgid "Preedit Mode"
+msgstr "Modo de composição"
+
+msgid "Fix embedded preedit cursor at the beginning of the preedit"
+msgstr "Fixar cursor no início da composição integrada"
+
+msgid "Show complete pinyin in preedit"
+msgstr "Mostrar pinyin completo na composição"
+
+msgid "Enable Prediction"
+msgstr "Ativar previsão"
+
+msgid "Keep the current typed text for next input prediction"
+msgstr "Guardar texto para prever a próxima entrada"
+
+msgid "Keep the current typed text for future prediction."
+msgstr "Guardar o texto introduzido para previsões futuras."
+
+msgid "Number of Predictions"
+msgstr "Número de previsões"
+
+msgid "Backspace behavior on prediction"
+msgstr "Tecla de retrocesso durante a previsão"
+
+msgid "Action when switching input method"
+msgstr "Ao mudar de método de introdução"
+
+msgid "Forget word"
+msgstr "Esquecer palavra"
+
+msgid "Previous Page"
+msgstr "Página anterior"
+
+msgid "Next Page"
+msgstr "Página seguinte"
+
+msgid "Previous Candidate"
+msgstr "Sugestão anterior"
+
+msgid "Next Candidate"
+msgstr "Sugestão seguinte"
+
+msgid "Select Current Candidate"
+msgstr "Selecionar sugestão atual"
+
+msgid "Commit Raw Input"
+msgstr "Inserir texto sem conversão"
+
+msgid "Select Second Candidate"
+msgstr "Selecionar segunda sugestão"
+
+msgid "Select Third Candidate"
+msgstr "Selecionar terceira sugestão"
+
+msgid "Use Keypad as Selection key"
+msgstr "Selecionar com o teclado numérico"
+
+msgid "Choose Character from Phrase"
+msgstr "Escolher um caráter da frase"
+
+msgid "N-th key in the option will select the N-th character in the current candidate."
+msgstr "Cada tecla seleciona o caráter na posição correspondente da sugestão."
+
+msgid "Choose Last Character from Phrase"
+msgstr "Escolher o último caráter da frase"
+
+msgid "Use BackSpace to cancel the selection"
+msgstr "Cancelar seleção com Retrocesso"
+
+msgid "Filter by stroke"
+msgstr "Filtrar por traços"
+
+msgid "Number of Sentences"
+msgstr "Número de frases"
+
+msgid "Number of Phrase Candidates"
+msgstr "Número de expressões sugeridas"
+
+msgid "Set to 0 will show all candidates."
+msgstr "Defina 0 para mostrar todas as sugestões."
+
+msgid "Prompt long word length when input length over (0 for disable)"
+msgstr "Mostrar tamanho das palavras acima deste limite (0 desativa)"
+
+msgid "Manage Dictionaries"
+msgstr "Gerir dicionários"
+
+msgid "Manage Custom Phrase"
+msgstr "Gerir frases personalizadas"
+
+msgid "Punctuation"
+msgstr "Pontuação"
+
+msgid "Configure Simplified/Traditional Chinese Conversion"
+msgstr "Configurar conversão entre chinês simplificado e tradicional"
+
+msgid "Key to trigger quickphrase"
+msgstr "Tecla de frases rápidas"
+
+msgid "Use V to trigger quickphrase"
+msgstr "Usar V para frases rápidas"
+
+msgid "Quick Phrase"
+msgstr "Frases rápidas"
+
+msgid "Regular expression to trigger quick phrase"
+msgstr "Expressão regular para ativar frases rápidas"
+
+msgid "Enter quickphrase mode when current input matches any regular expression from the list."
+msgstr "Ativar frases rápidas se o texto corresponder a uma expressão da lista."
+
+msgid "Fuzzy Pinyin"
+msgstr "Pinyin aproximado"
+
+msgid "Keyboard Layout"
+msgstr "Esquema do teclado"
+
+msgid "Hanja Mode Toggle Key"
+msgstr "Tecla para alternar o modo hanja"
+
+msgid "Prev Page"
+msgstr "Página anterior"
+
+msgid "Prev Candidate"
+msgstr "Sugestão anterior"
+
+msgid "Auto Reorder"
+msgstr "Reordenar automaticamente"
+
+msgid "Combine on Double Stroke"
+msgstr "Combinar ao premir duas vezes"
+
+msgid "Combine Non Choseong"
+msgstr "Combinar consoantes não iniciais"
+
+msgid "Word Commit"
+msgstr "Confirmar por palavra"
+
+msgid "Hanja Mode"
+msgstr "Modo hanja"
+
+msgid "Use Hanja"
+msgstr "Usar hanja"
+
+msgid "Use Hangul"
+msgstr "Usar hangul"
+
+msgid "Vertical"
+msgstr "Vertical"
+
+msgid "Horizontal"
+msgstr "Horizontal"
+
+msgid "Default Keyboard"
+msgstr "Teclado predefinido"
+
+msgid "Selection Key"
+msgstr "Tecla de seleção"
+
+msgid "Select candidate with arrow key"
+msgstr "Selecionar sugestões com as setas"
+
+msgid "Page Size"
+msgstr "Sugestões por página"
+
+msgid "Candidate List Layout"
+msgstr "Orientação das sugestões"
+
+msgid "Add Phrase Forward"
+msgstr "Adicionar expressão para a frente"
+
+msgid "Backward phrase choice"
+msgstr "Escolher expressões para trás"
+
+msgid "Automatically shift cursor"
+msgstr "Mover cursor automaticamente"
+
+msgid "Enable easy symbol"
+msgstr "Ativar símbolos rápidos"
+
+msgid "Space as selection key"
+msgstr "Selecionar com a barra de espaços"
+
+msgid "Not Set"
+msgstr "Não definido"
+
+msgid "Half Katakana"
+msgstr "Katakana de meia largura"
+
+msgid "Latin"
+msgstr "Latino"
+
+msgid "Wide Latin"
+msgstr "Latino de largura total"
+
+msgid "Japanese"
+msgstr "Japonês"
+
+msgid "Wide bracket and wide slash"
+msgstr "Parênteses retos e barra de largura total"
+
+msgid "Corner bracket and Middle Dot"
+msgstr "Aspas japonesas e ponto médio"
+
+msgid "Corner bracket and wide slash"
+msgstr "Aspas japonesas e barra de largura total"
+
+msgid "Wide latin"
+msgstr "Latino de largura total"
+
+msgid "Wide latin Japanese"
+msgstr "Latino de largura total e japonês"
+
+msgid "Multi segment"
+msgstr "Vários segmentos"
+
+msgid "Single segment"
+msgstr "Um segmento"
+
+msgid "Multi segment immediate"
+msgstr "Vários segmentos de imediato"
+
+msgid "Single segment immediate"
+msgstr "Um segmento de imediato"
+
+msgid "Follow mode"
+msgstr "Seguir o modo atual"
+
+msgid "Wide"
+msgstr "Largura total"
+
+msgid "Half"
+msgstr "Meia largura"
+
+msgid "Convert"
+msgstr "Converter"
+
+msgid "Commit"
+msgstr "Confirmar"
+
+msgid "Page size"
+msgstr "Sugestões por página"
+
+msgid "Number of convert key presses to Show Candidate"
+msgstr "Pressões da tecla de conversão para mostrar sugestões"
+
+msgid "Predict on input"
+msgstr "Prever ao escrever"
+
+msgid "Insert a blank with a blank key"
+msgstr "Inserir um espaço com a barra de espaços"
+
+msgid "Entering the pseudo ASCII input mode with capital letters"
+msgstr "Entrar no modo pseudo-ASCII com maiúsculas"
+
+msgid "Use half-width characters for symbols"
+msgstr "Usar símbolos de meia largura"
+
+msgid "Use half-width characters for numbers"
+msgstr "Usar números de meia largura"
+
+msgid "Initial Input mode"
+msgstr "Modo de introdução inicial"
+
+msgid "Typing method"
+msgstr "Método de escrita"
+
+msgid "Conversion mode"
+msgstr "Modo de conversão"
+
+msgid "Period style"
+msgstr "Estilo de pontuação"
+
+msgid "Symbol style"
+msgstr "Estilo dos símbolos"
+
+msgid "Space type"
+msgstr "Tipo de espaço"
+
+msgid "Ten key type"
+msgstr "Tipo de teclado numérico"
+
+msgid "Behavior on a comma or a period"
+msgstr "Ação ao inserir vírgula ou ponto"
+
+msgid "Learn on manual commit"
+msgstr "Aprender ao confirmar manualmente"
+
+msgid "Learn on auto commit"
+msgstr "Aprender ao confirmar automaticamente"
+
+msgid "Allow split"
+msgstr "Permitir divisão"
+
+msgid "Use direct key on predict"
+msgstr "Usar tecla direta na previsão"
+
+msgid "Show candidates label"
+msgstr "Mostrar etiquetas das sugestões"
+
+msgid "Show input mode"
+msgstr "Mostrar modo de introdução"
+
+msgid "Show typing method"
+msgstr "Mostrar método de escrita"
+
+msgid "Show conversion mode"
+msgstr "Mostrar modo de conversão"
+
+msgid "Show period style"
+msgstr "Mostrar estilo de pontuação"
+
+msgid "Show symbol style"
+msgstr "Mostrar estilo dos símbolos"
+
+msgid "Default"
+msgstr "Predefinido"
+
+msgid "Key binding profile"
+msgstr "Perfil de atalhos"
+
+msgid "Romaji Table"
+msgstr "Tabela de romaji"
+
+msgid "Kana Table"
+msgstr "Tabela de kana"
+
+msgid "Nicola Table"
+msgstr "Tabela Nicola"
+
+msgid "Custom Key Binding"
+msgstr "Atalhos personalizados"
+
+msgid "Custom Romaji Table"
+msgstr "Tabela de romaji personalizada"
+
+msgid "Custom Kana Table"
+msgstr "Tabela de kana personalizada"
+
+msgid "Custom Nicola Table"
+msgstr "Tabela Nicola personalizada"
+
+msgid "Circle input mode"
+msgstr "Alternar modos de introdução"
+
+msgid "Circle kana mode"
+msgstr "Alternar modos de kana"
+
+msgid "Circle latin and hiragana mode"
+msgstr "Alternar entre latino e hiragana"
+
+msgid "Circle typing method"
+msgstr "Alternar métodos de escrita"
+
+msgid "Latin mode"
+msgstr "Modo latino"
+
+msgid "Wide latin mode"
+msgstr "Modo latino de largura total"
+
+msgid "Hiragana mode"
+msgstr "Modo hiragana"
+
+msgid "Katakana mode"
+msgstr "Modo katakana"
+
+msgid "Half Katakana mode"
+msgstr "Modo katakana de meia largura"
+
+msgid "Cancel pseudo ascii mode"
+msgstr "Sair do modo pseudo-ASCII"
+
+msgid "Insert space"
+msgstr "Inserir espaço"
+
+msgid "Insert Alternative space"
+msgstr "Inserir espaço alternativo"
+
+msgid "Insert Half Space"
+msgstr "Inserir espaço de meia largura"
+
+msgid "Insert wide space"
+msgstr "Inserir espaço de largura total"
+
+msgid "BackSpace"
+msgstr "Retrocesso"
+
+msgid "Delete"
+msgstr "Eliminar"
+
+msgid "Commit Reverse Learn"
+msgstr "Confirmar com aprendizagem inversa"
+
+msgid "Predict"
+msgstr "Prever"
+
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgid "Cancel all"
+msgstr "Cancelar tudo"
+
+msgid "Move caret first"
+msgstr "Mover cursor para o início"
+
+msgid "Move caret last"
+msgstr "Mover cursor para o fim"
+
+msgid "Move caret forward"
+msgstr "Avançar o cursor"
+
+msgid "Move caret backward"
+msgstr "Recuar o cursor"
+
+msgid "Select first segment"
+msgstr "Selecionar o primeiro segmento"
+
+msgid "Select last segment"
+msgstr "Selecionar o último segmento"
+
+msgid "Select next segment"
+msgstr "Selecionar o segmento seguinte"
+
+msgid "Select prev segment"
+msgstr "Selecionar o segmento anterior"
+
+msgid "Shrink segment"
+msgstr "Encurtar segmento"
+
+msgid "Expand segment"
+msgstr "Alargar segmento"
+
+msgid "Commit first segment"
+msgstr "Confirmar o primeiro segmento"
+
+msgid "Commit selected segment"
+msgstr "Confirmar o segmento selecionado"
+
+msgid "Commit first segement reverse learn"
+msgstr "Confirmar o primeiro segmento com aprendizagem inversa"
+
+msgid "Commit selected segement reverse learn"
+msgstr "Confirmar o segmento selecionado com aprendizagem inversa"
+
+msgid "Select first candidate"
+msgstr "Selecionar a primeira sugestão"
+
+msgid "Select last candidate"
+msgstr "Selecionar a última sugestão"
+
+msgid "Select next candidate"
+msgstr "Selecionar a sugestão seguinte"
+
+msgid "Select prev candidate"
+msgstr "Selecionar a sugestão anterior"
+
+msgid "Candidates Page Up"
+msgstr "Página anterior de sugestões"
+
+msgid "Candidates Page Down"
+msgstr "Página seguinte de sugestões"
+
+msgid "Convert char type forward"
+msgstr "Converter para o tipo de caráter seguinte"
+
+msgid "Convert char type backward"
+msgstr "Converter para o tipo de caráter anterior"
+
+msgid "Convert To Hiragana"
+msgstr "Converter para hiragana"
+
+msgid "Convert To Katakana"
+msgstr "Converter para katakana"
+
+msgid "Convert To Half"
+msgstr "Converter para meia largura"
+
+msgid "Convert To Half Katakana"
+msgstr "Converter para katakana de meia largura"
+
+msgid "Convert To Wide Latin"
+msgstr "Converter para latino de largura total"
+
+msgid "Convert To Latin"
+msgstr "Converter para latino"
+
+msgid "Reconvert"
+msgstr "Converter novamente"
+
+msgid "Dict admin"
+msgstr "Gerir dicionário"
+
+msgid "Add Word"
+msgstr "Adicionar palavra"
+
+msgid "Left thumb key"
+msgstr "Tecla do polegar esquerdo"
+
+msgid "Right thumb key"
+msgstr "Tecla do polegar direito"
+
+msgid "Ro key for kana layout"
+msgstr "Tecla Ro do teclado kana"
+
+msgid "Nicola time"
+msgstr "Intervalo de Nicola"
+
+msgid "Add word"
+msgstr "Adicionar palavra"
+
+msgid "General"
+msgstr "Geral"
+
+msgid "Interface"
+msgstr "Interface"
+
+msgid "Key Profile"
+msgstr "Perfil de teclas"
+
+msgid "Key"
+msgstr "Tecla"
+
+msgid "Command"
+msgstr "Comando"
+
+msgid "Hsu's Keyboard"
+msgstr "Teclado Hsu"
+
+msgid "IBM Keyboard"
+msgstr "Teclado IBM"
+
+msgid "Gin-Yieh Keyboard"
+msgstr "Teclado Gin-Yieh"
+
+msgid "ETen Keyboard"
+msgstr "Teclado ETen"
+
+msgid "ETen26 Keyboard"
+msgstr "Teclado ETen26"
+
+msgid "Dvorak Keyboard"
+msgstr "Teclado Dvorak"
+
+msgid "Dvorak Keyboard with Hsu's support"
+msgstr "Teclado Dvorak + Hsu"
+
+msgid "DACHEN_CP26 Keyboard"
+msgstr "Teclado DACHEN_CP26"
+
+msgid "Han-Yu PinYin Keyboard"
+msgstr "Teclado Han-Yu PinYin"
+
+msgid "THL PinYin Keyboard"
+msgstr "Teclado THL PinYin"
+
+msgid "MPS2 PinYin Keyboard"
+msgstr "Teclado MPS2 PinYin"
+
+msgid "Carpalx Keyboard"
+msgstr "Teclado Carpalx"
+
+msgid "Colemak Keyboard"
+msgstr "Teclado Colemak"
+
+msgid "Colemak-DH ANSI Keyboard"
+msgstr "Teclado Colemak-DH ANSI"
+
+msgid "Colemak-DH Orth Keyboard"
+msgstr "Teclado Colemak-DH Orth"
+
+msgid "Order"
+msgstr "Ordem"
+
+msgid "Phrase"
+msgstr "Frase"

@@ -1,0 +1,710 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: fcitx5-android\n"
+"Language: ar\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgid "Android Frontend"
+msgstr "واجهة Android"
+
+msgid "Android Keyboard"
+msgstr "لوحة مفاتيح Android"
+
+msgid "Word hint"
+msgstr "اقتراحات الكلمات"
+
+msgid "Enable word hint"
+msgstr "تفعيل اقتراحات الكلمات"
+
+msgid "Enable word hint when using physical keyboard"
+msgstr "اقتراح الكلمات عند استخدام لوحة مفاتيح فعلية"
+
+msgid "Disable word hint based on editor attributes"
+msgstr "تعطيل الاقتراحات حسب خصائص حقل الإدخال"
+
+msgid "Word hint page size"
+msgstr "عدد الاقتراحات في الصفحة"
+
+msgid "Choose key modifier"
+msgstr "مفتاح التعديل لاختيار الكلمات"
+
+msgid "Insert space between words"
+msgstr "إدراج مسافة بين الكلمات"
+
+msgid "Android Toast & Notification"
+msgstr "رسائل Android وإشعاراته"
+
+msgid "Hidden Notifications"
+msgstr "الإشعارات المخفية"
+
+# 内置输入法的设置标签，仅在引擎缺译时使用。
+msgid "Clear"
+msgstr "مسح"
+
+msgid "Commit current preedit"
+msgstr "تأكيد النص الحالي"
+
+msgid "Commit default selection"
+msgstr "تأكيد الاختيار الافتراضي"
+
+msgid "Custom"
+msgstr "مخصّص"
+
+msgid "Do not show"
+msgstr "عدم العرض"
+
+msgid "Composing pinyin"
+msgstr "نص البينيين قيد الكتابة"
+
+msgid "Commit preview"
+msgstr "معاينة النص قبل التأكيد"
+
+msgid "Only Clear candidates"
+msgstr "مسح الاقتراحات فقط"
+
+msgid "Clear candidates & backspace"
+msgstr "مسح الاقتراحات وحذف الحرف السابق"
+
+msgid "Backspace when not using on-screen keyboard"
+msgstr "حذف الحرف السابق عند عدم استخدام لوحة الشاشة"
+
+msgid "None"
+msgstr "بلا"
+
+msgid "Common Typo"
+msgstr "الأخطاء الشائعة"
+
+msgid "Match Letter in lower case"
+msgstr "مطابقة الأحرف الصغيرة"
+
+msgid "Inner Segment (xian -> xi'an)"
+msgstr "تقسيم المقاطع (xian → xi'an)"
+
+msgid "Inner Segment for Short Pinyin (qie -> qi'e)"
+msgstr "تقسيم المقاطع القصيرة (qie → qi'e)"
+
+msgid "Match partial finals (e -> en, eng, ei)"
+msgstr "مطابقة النهايات الجزئية (e → en, eng, ei)"
+
+msgid "Match partial shuangpin if input length is longer than 4"
+msgstr "مطابقة شوانغ بين جزئيًا بعد 4 أحرف"
+
+msgid "Correction Layout"
+msgstr "تخطيط التصحيح"
+
+msgid "Shuangpin Profile"
+msgstr "ملف شوانغ بين"
+
+msgid "Show current shuangpin mode"
+msgstr "عرض وضع شوانغ بين الحالي"
+
+msgid "Candidates Per Page"
+msgstr "عدد الاقتراحات في الصفحة"
+
+msgid "Show English Candidates"
+msgstr "عرض اقتراحات بالإنجليزية"
+
+msgid "Show symbol candidates"
+msgstr "اقتراح الرموز"
+
+msgid "Show Chaizi candidates"
+msgstr "اقتراح الحروف الصينية حسب مكوناتها"
+
+msgid "Enable more Characters after Unicode CJK Extension B"
+msgstr "تفعيل أحرف إضافية بعد امتداد Unicode CJK B"
+
+msgid "Show stroke candidates when typing with h(一), s(丨), p(丿), n(㇏), z(𠃍)"
+msgstr "اقتراح الحروف حسب الخطوط عند كتابة h(一)، s(丨)، p(丿)، n(㇏)، z(𠃍)"
+
+msgid "Enable Cloud Pinyin"
+msgstr "تفعيل البينيين السحابي"
+
+msgid "Configure Cloud Pinyin"
+msgstr "إعداد البينيين السحابي"
+
+msgid "Cloud Pinyin Candidate Order"
+msgstr "ترتيب اقتراحات البينيين السحابي"
+
+msgid "Show animation when Cloud Pinyin is loading"
+msgstr "عرض حركة أثناء تحميل البينيين السحابي"
+
+msgid "Always show Cloud Pinyin place holder"
+msgstr "حجز مكان دائم للبينيين السحابي"
+
+msgid "Preedit Mode"
+msgstr "وضع تكوين النص"
+
+msgid "Fix embedded preedit cursor at the beginning of the preedit"
+msgstr "تثبيت المؤشر في بداية النص قيد التحرير"
+
+msgid "Show complete pinyin in preedit"
+msgstr "عرض البينيين كاملًا أثناء الكتابة"
+
+msgid "Enable Prediction"
+msgstr "تفعيل التنبؤ"
+
+msgid "Keep the current typed text for next input prediction"
+msgstr "الاحتفاظ بالنص للتنبؤ بالإدخال التالي"
+
+msgid "Keep the current typed text for future prediction."
+msgstr "الاحتفاظ بالنص المكتوب للتنبؤات اللاحقة."
+
+msgid "Number of Predictions"
+msgstr "عدد التنبؤات"
+
+msgid "Backspace behavior on prediction"
+msgstr "عمل مفتاح الحذف أثناء التنبؤ"
+
+msgid "Action when switching input method"
+msgstr "عند تغيير طريقة الإدخال"
+
+msgid "Forget word"
+msgstr "نسيان الكلمة"
+
+msgid "Previous Page"
+msgstr "الصفحة السابقة"
+
+msgid "Next Page"
+msgstr "الصفحة التالية"
+
+msgid "Previous Candidate"
+msgstr "الاقتراح السابق"
+
+msgid "Next Candidate"
+msgstr "الاقتراح التالي"
+
+msgid "Select Current Candidate"
+msgstr "تحديد الاقتراح الحالي"
+
+msgid "Commit Raw Input"
+msgstr "إدراج النص دون تحويل"
+
+msgid "Select Second Candidate"
+msgstr "تحديد الاقتراح الثاني"
+
+msgid "Select Third Candidate"
+msgstr "تحديد الاقتراح الثالث"
+
+msgid "Use Keypad as Selection key"
+msgstr "الاختيار بلوحة الأرقام"
+
+msgid "Choose Character from Phrase"
+msgstr "اختيار حرف من العبارة"
+
+msgid "N-th key in the option will select the N-th character in the current candidate."
+msgstr "يختار كل مفتاح الحرف الذي يوافق ترتيبه في الاقتراح الحالي."
+
+msgid "Choose Last Character from Phrase"
+msgstr "اختيار آخر حرف من العبارة"
+
+msgid "Use BackSpace to cancel the selection"
+msgstr "إلغاء الاختيار بمفتاح الحذف"
+
+msgid "Filter by stroke"
+msgstr "تصفية حسب الخطوط"
+
+msgid "Number of Sentences"
+msgstr "عدد الجمل"
+
+msgid "Number of Phrase Candidates"
+msgstr "عدد العبارات المقترحة"
+
+msgid "Set to 0 will show all candidates."
+msgstr "اضبط القيمة على 0 لعرض كل الاقتراحات."
+
+msgid "Prompt long word length when input length over (0 for disable)"
+msgstr "عرض طول الكلمات بعد تجاوز حد الإدخال (0 للتعطيل)"
+
+msgid "Manage Dictionaries"
+msgstr "إدارة القواميس"
+
+msgid "Manage Custom Phrase"
+msgstr "إدارة العبارات المخصصة"
+
+msgid "Punctuation"
+msgstr "علامات الترقيم"
+
+msgid "Configure Simplified/Traditional Chinese Conversion"
+msgstr "ضبط التحويل بين الصينية المبسطة والتقليدية"
+
+msgid "Key to trigger quickphrase"
+msgstr "مفتاح العبارات السريعة"
+
+msgid "Use V to trigger quickphrase"
+msgstr "استخدام V للعبارات السريعة"
+
+msgid "Quick Phrase"
+msgstr "العبارات السريعة"
+
+msgid "Regular expression to trigger quick phrase"
+msgstr "تعبير نمطي لتفعيل العبارات السريعة"
+
+msgid "Enter quickphrase mode when current input matches any regular expression from the list."
+msgstr "تفعيل العبارات السريعة عند مطابقة الإدخال لأي تعبير نمطي في القائمة."
+
+msgid "Fuzzy Pinyin"
+msgstr "البينيين التقريبي"
+
+msgid "Keyboard Layout"
+msgstr "تخطيط لوحة المفاتيح"
+
+msgid "Hanja Mode Toggle Key"
+msgstr "مفتاح تبديل وضع هانجا"
+
+msgid "Prev Page"
+msgstr "الصفحة السابقة"
+
+msgid "Prev Candidate"
+msgstr "الاقتراح السابق"
+
+msgid "Auto Reorder"
+msgstr "إعادة الترتيب تلقائيًا"
+
+msgid "Combine on Double Stroke"
+msgstr "الدمج عند الضغط مرتين"
+
+msgid "Combine Non Choseong"
+msgstr "دمج الصوامت غير الاستهلالية"
+
+msgid "Word Commit"
+msgstr "تأكيد كل كلمة"
+
+msgid "Hanja Mode"
+msgstr "وضع هانجا"
+
+msgid "Use Hanja"
+msgstr "استخدام هانجا"
+
+msgid "Use Hangul"
+msgstr "استخدام هانغول"
+
+msgid "Vertical"
+msgstr "عمودي"
+
+msgid "Horizontal"
+msgstr "أفقي"
+
+msgid "Default Keyboard"
+msgstr "لوحة المفاتيح الافتراضية"
+
+msgid "Selection Key"
+msgstr "مفتاح الاختيار"
+
+msgid "Select candidate with arrow key"
+msgstr "اختيار الاقتراح بمفاتيح الأسهم"
+
+msgid "Page Size"
+msgstr "عدد الاقتراحات في الصفحة"
+
+msgid "Candidate List Layout"
+msgstr "اتجاه قائمة الاقتراحات"
+
+msgid "Add Phrase Forward"
+msgstr "إضافة عبارة إلى الأمام"
+
+msgid "Backward phrase choice"
+msgstr "اختيار العبارات بالرجوع للخلف"
+
+msgid "Automatically shift cursor"
+msgstr "تحريك المؤشر تلقائيًا"
+
+msgid "Enable easy symbol"
+msgstr "تفعيل الإدخال السريع للرموز"
+
+msgid "Space as selection key"
+msgstr "الاختيار بمفتاح المسافة"
+
+msgid "Not Set"
+msgstr "غير محدد"
+
+msgid "Half Katakana"
+msgstr "كاتاكانا بنصف العرض"
+
+msgid "Latin"
+msgstr "لاتيني"
+
+msgid "Wide Latin"
+msgstr "لاتيني بعرض كامل"
+
+msgid "Japanese"
+msgstr "ياباني"
+
+msgid "Wide bracket and wide slash"
+msgstr "أقواس وشرطة مائلة بعرض كامل"
+
+msgid "Corner bracket and Middle Dot"
+msgstr "أقواس يابانية ونقطة وسطية"
+
+msgid "Corner bracket and wide slash"
+msgstr "أقواس يابانية وشرطة مائلة بعرض كامل"
+
+msgid "Wide latin"
+msgstr "لاتيني بعرض كامل"
+
+msgid "Wide latin Japanese"
+msgstr "لاتيني بعرض كامل وياباني"
+
+msgid "Multi segment"
+msgstr "مقاطع متعددة"
+
+msgid "Single segment"
+msgstr "مقطع واحد"
+
+msgid "Multi segment immediate"
+msgstr "عدة مقاطع فورًا"
+
+msgid "Single segment immediate"
+msgstr "مقطع واحد فورًا"
+
+msgid "Follow mode"
+msgstr "اتباع الوضع الحالي"
+
+msgid "Wide"
+msgstr "عرض كامل"
+
+msgid "Half"
+msgstr "نصف العرض"
+
+msgid "Convert"
+msgstr "تحويل"
+
+msgid "Commit"
+msgstr "تأكيد"
+
+msgid "Page size"
+msgstr "عدد الاقتراحات في الصفحة"
+
+msgid "Number of convert key presses to Show Candidate"
+msgstr "عدد ضغطات مفتاح التحويل لإظهار الاقتراحات"
+
+msgid "Predict on input"
+msgstr "التنبؤ أثناء الكتابة"
+
+msgid "Insert a blank with a blank key"
+msgstr "إدراج مسافة بمفتاح المسافة"
+
+msgid "Entering the pseudo ASCII input mode with capital letters"
+msgstr "تفعيل وضع ASCII المحاكى بالأحرف الكبيرة"
+
+msgid "Use half-width characters for symbols"
+msgstr "استخدام رموز بنصف العرض"
+
+msgid "Use half-width characters for numbers"
+msgstr "استخدام أرقام بنصف العرض"
+
+msgid "Initial Input mode"
+msgstr "وضع الإدخال الأولي"
+
+msgid "Typing method"
+msgstr "طريقة الكتابة"
+
+msgid "Conversion mode"
+msgstr "وضع التحويل"
+
+msgid "Period style"
+msgstr "نمط علامات الترقيم"
+
+msgid "Symbol style"
+msgstr "نمط الرموز"
+
+msgid "Space type"
+msgstr "نوع المسافة"
+
+msgid "Ten key type"
+msgstr "نوع لوحة الأرقام"
+
+msgid "Behavior on a comma or a period"
+msgstr "الإجراء عند كتابة فاصلة أو نقطة"
+
+msgid "Learn on manual commit"
+msgstr "التعلّم عند التأكيد اليدوي"
+
+msgid "Learn on auto commit"
+msgstr "التعلّم عند التأكيد التلقائي"
+
+msgid "Allow split"
+msgstr "السماح بالتقسيم"
+
+msgid "Use direct key on predict"
+msgstr "استخدام مفتاح مباشر للتنبؤ"
+
+msgid "Show candidates label"
+msgstr "عرض تسميات الاقتراحات"
+
+msgid "Show input mode"
+msgstr "عرض وضع الإدخال"
+
+msgid "Show typing method"
+msgstr "عرض طريقة الكتابة"
+
+msgid "Show conversion mode"
+msgstr "عرض وضع التحويل"
+
+msgid "Show period style"
+msgstr "عرض نمط علامات الترقيم"
+
+msgid "Show symbol style"
+msgstr "عرض نمط الرموز"
+
+msgid "Default"
+msgstr "افتراضي"
+
+msgid "Key binding profile"
+msgstr "ملف الاختصارات"
+
+msgid "Romaji Table"
+msgstr "جدول روماجي"
+
+msgid "Kana Table"
+msgstr "جدول كانا"
+
+msgid "Nicola Table"
+msgstr "جدول Nicola"
+
+msgid "Custom Key Binding"
+msgstr "اختصارات مخصّصة"
+
+msgid "Custom Romaji Table"
+msgstr "جدول روماجي مخصّص"
+
+msgid "Custom Kana Table"
+msgstr "جدول كانا مخصّص"
+
+msgid "Custom Nicola Table"
+msgstr "جدول Nicola مخصّص"
+
+msgid "Circle input mode"
+msgstr "التبديل بين أوضاع الإدخال"
+
+msgid "Circle kana mode"
+msgstr "التبديل بين أوضاع كانا"
+
+msgid "Circle latin and hiragana mode"
+msgstr "التبديل بين اللاتينية والهيراغانا"
+
+msgid "Circle typing method"
+msgstr "التبديل بين طرق الكتابة"
+
+msgid "Latin mode"
+msgstr "الوضع اللاتيني"
+
+msgid "Wide latin mode"
+msgstr "الوضع اللاتيني بعرض كامل"
+
+msgid "Hiragana mode"
+msgstr "وضع هيراغانا"
+
+msgid "Katakana mode"
+msgstr "وضع كاتاكانا"
+
+msgid "Half Katakana mode"
+msgstr "وضع كاتاكانا بنصف العرض"
+
+msgid "Cancel pseudo ascii mode"
+msgstr "الخروج من وضع ASCII المحاكى"
+
+msgid "Insert space"
+msgstr "إدراج مسافة"
+
+msgid "Insert Alternative space"
+msgstr "إدراج مسافة بديلة"
+
+msgid "Insert Half Space"
+msgstr "إدراج مسافة بنصف العرض"
+
+msgid "Insert wide space"
+msgstr "إدراج مسافة بعرض كامل"
+
+msgid "BackSpace"
+msgstr "حذف للخلف"
+
+msgid "Delete"
+msgstr "حذف"
+
+msgid "Commit Reverse Learn"
+msgstr "تأكيد مع عكس التعلّم"
+
+msgid "Predict"
+msgstr "تنبؤ"
+
+msgid "Cancel"
+msgstr "إلغاء"
+
+msgid "Cancel all"
+msgstr "إلغاء الكل"
+
+msgid "Move caret first"
+msgstr "نقل المؤشر إلى البداية"
+
+msgid "Move caret last"
+msgstr "نقل المؤشر إلى النهاية"
+
+msgid "Move caret forward"
+msgstr "تحريك المؤشر للأمام"
+
+msgid "Move caret backward"
+msgstr "تحريك المؤشر للخلف"
+
+msgid "Select first segment"
+msgstr "تحديد المقطع الأول"
+
+msgid "Select last segment"
+msgstr "تحديد المقطع الأخير"
+
+msgid "Select next segment"
+msgstr "تحديد المقطع التالي"
+
+msgid "Select prev segment"
+msgstr "تحديد المقطع السابق"
+
+msgid "Shrink segment"
+msgstr "تقصير المقطع"
+
+msgid "Expand segment"
+msgstr "توسيع المقطع"
+
+msgid "Commit first segment"
+msgstr "تأكيد المقطع الأول"
+
+msgid "Commit selected segment"
+msgstr "تأكيد المقطع المحدد"
+
+msgid "Commit first segement reverse learn"
+msgstr "تأكيد المقطع الأول مع عكس التعلّم"
+
+msgid "Commit selected segement reverse learn"
+msgstr "تأكيد المقطع المحدد مع عكس التعلّم"
+
+msgid "Select first candidate"
+msgstr "تحديد الاقتراح الأول"
+
+msgid "Select last candidate"
+msgstr "تحديد الاقتراح الأخير"
+
+msgid "Select next candidate"
+msgstr "تحديد الاقتراح التالي"
+
+msgid "Select prev candidate"
+msgstr "تحديد الاقتراح السابق"
+
+msgid "Candidates Page Up"
+msgstr "صفحة الاقتراحات السابقة"
+
+msgid "Candidates Page Down"
+msgstr "صفحة الاقتراحات التالية"
+
+msgid "Convert char type forward"
+msgstr "تحويل إلى نوع الحرف التالي"
+
+msgid "Convert char type backward"
+msgstr "تحويل إلى نوع الحرف السابق"
+
+msgid "Convert To Hiragana"
+msgstr "تحويل إلى هيراغانا"
+
+msgid "Convert To Katakana"
+msgstr "تحويل إلى كاتاكانا"
+
+msgid "Convert To Half"
+msgstr "تحويل إلى نصف العرض"
+
+msgid "Convert To Half Katakana"
+msgstr "تحويل إلى كاتاكانا بنصف العرض"
+
+msgid "Convert To Wide Latin"
+msgstr "تحويل إلى اللاتينية بعرض كامل"
+
+msgid "Convert To Latin"
+msgstr "تحويل إلى اللاتينية"
+
+msgid "Reconvert"
+msgstr "إعادة التحويل"
+
+msgid "Dict admin"
+msgstr "إدارة القاموس"
+
+msgid "Add Word"
+msgstr "إضافة كلمة"
+
+msgid "Left thumb key"
+msgstr "مفتاح الإبهام الأيسر"
+
+msgid "Right thumb key"
+msgstr "مفتاح الإبهام الأيمن"
+
+msgid "Ro key for kana layout"
+msgstr "مفتاح Ro لتخطيط كانا"
+
+msgid "Nicola time"
+msgstr "مهلة Nicola"
+
+msgid "Add word"
+msgstr "إضافة كلمة"
+
+msgid "General"
+msgstr "عام"
+
+msgid "Interface"
+msgstr "الواجهة"
+
+msgid "Key Profile"
+msgstr "ملف المفاتيح"
+
+msgid "Key"
+msgstr "المفتاح"
+
+msgid "Command"
+msgstr "الأمر"
+
+msgid "Hsu's Keyboard"
+msgstr "لوحة مفاتيح Hsu"
+
+msgid "IBM Keyboard"
+msgstr "لوحة مفاتيح IBM"
+
+msgid "Gin-Yieh Keyboard"
+msgstr "لوحة مفاتيح Gin-Yieh"
+
+msgid "ETen Keyboard"
+msgstr "لوحة مفاتيح ETen"
+
+msgid "ETen26 Keyboard"
+msgstr "لوحة مفاتيح ETen26"
+
+msgid "Dvorak Keyboard"
+msgstr "لوحة مفاتيح Dvorak"
+
+msgid "Dvorak Keyboard with Hsu's support"
+msgstr "لوحة مفاتيح Dvorak + Hsu"
+
+msgid "DACHEN_CP26 Keyboard"
+msgstr "لوحة مفاتيح DACHEN_CP26"
+
+msgid "Han-Yu PinYin Keyboard"
+msgstr "لوحة مفاتيح Han-Yu PinYin"
+
+msgid "THL PinYin Keyboard"
+msgstr "لوحة مفاتيح THL PinYin"
+
+msgid "MPS2 PinYin Keyboard"
+msgstr "لوحة مفاتيح MPS2 PinYin"
+
+msgid "Carpalx Keyboard"
+msgstr "لوحة مفاتيح Carpalx"
+
+msgid "Colemak Keyboard"
+msgstr "لوحة مفاتيح Colemak"
+
+msgid "Colemak-DH ANSI Keyboard"
+msgstr "لوحة مفاتيح Colemak-DH ANSI"
+
+msgid "Colemak-DH Orth Keyboard"
+msgstr "لوحة مفاتيح Colemak-DH Orth"
+
+msgid "Order"
+msgstr "الترتيب"
+
+msgid "Phrase"
+msgstr "العبارة"
